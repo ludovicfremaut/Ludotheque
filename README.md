@@ -65,7 +65,7 @@ Collez ensuite l’adresse du Worker dans **Réglages → Lumo IA**. La clé res
 
 ## Déploiement
 
-- **GitHub Pages** : automatique à chaque push sur `dev` (workflow `CI & déploiement`).
+- **GitHub Pages** : automatique à chaque push sur `dev` (workflow `CI & déploiement`), une fois Pages activé dans *Settings → Pages → Source : GitHub Actions*. L’app sera alors servie sur `https://ludovicfremaut.github.io/Ludotheque/`.
 - **Docker / Traefik** : `docker compose up -d --build` (sert `dist/` avec static-web-server sur `ludotheque.duckdns.org`).
 
 ## Licence
