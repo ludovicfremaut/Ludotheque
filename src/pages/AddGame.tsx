@@ -5,7 +5,7 @@ import { fileToCover } from '../services/image';
 import { identifyBox } from '../services/lumoClient';
 const scanner = () => import('../services/scanner');
 import { catalog, store, useStore } from '../services/store';
-import { Cover, Segment, toast } from '../ui/components';
+import { ask, Cover, Segment, toast } from '../ui/components';
 import GameForm, { emptyGame } from '../ui/GameForm';
 
 type Mode = 'saisie' | 'scan' | 'photo' | 'csv';
@@ -22,8 +22,8 @@ export default function AddGame() {
     setFormKey((k) => k + 1);
     setMode('saisie');
   };
-  const save = (g: Game) => {
-    if (isDuplicate(games.filter((x) => x.id !== g.id), g) && !confirm(`« ${g.name} » semble déjà dans votre ludothèque. L’ajouter quand même ?`)) return;
+  const save = async (g: Game) => {
+    if (isDuplicate(games.filter((x) => x.id !== g.id), g) && !(await ask(`« ${g.name} » semble déjà dans votre ludothèque. L’ajouter quand même ?`))) return;
     store.upsertGame(g);
     toast(`« ${g.name} » ajouté ✨`);
     nav(`/jeu/${g.id}`);

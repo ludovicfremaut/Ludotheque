@@ -221,3 +221,32 @@ export function MiniMarkdown({ text }: { text: string }) {
   parts.push(text.slice(last));
   return <>{parts}</>;
 }
+
+type Ask = { message: string; resolve: (ok: boolean) => void };
+let askSetter: ((a: Ask | null) => void) | null = null;
+/** Confirmation intégrée (remplace window.confirm, bloqué dans certains conteneurs et laid sur mobile). */
+export const ask = (message: string) =>
+  new Promise<boolean>((resolve) => (askSetter ? askSetter({ message, resolve }) : resolve(window.confirm(message))));
+export function Asker() {
+  const [a, setA] = useState<Ask | null>(null);
+  useEffect(() => {
+    askSetter = setA;
+  }, []);
+  const close = (ok: boolean) => {
+    a?.resolve(ok);
+    setA(null);
+  };
+  return (
+    <Modal open={!!a} onClose={() => close(false)}>
+      <p style={{ fontSize: '1.05rem' }}>{a?.message}</p>
+      <div className="row" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn ghost" onClick={() => close(false)}>
+          Annuler
+        </button>
+        <button className="btn primary" onClick={() => close(true)} autoFocus>
+          Confirmer
+        </button>
+      </div>
+    </Modal>
+  );
+}

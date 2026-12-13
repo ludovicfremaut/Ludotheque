@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { buyLinks, classify, DURATION_LABEL, durationLabel, playersLabel, WEIGHT_LABEL } from '../core';
 import { store, useStore } from '../services/store';
-import { Cover, Empty, FamilyTags, Modal, toast } from '../ui/components';
+import { ask, Cover, Empty, FamilyTags, Modal, toast } from '../ui/components';
 import GameForm from '../ui/GameForm';
 
 export default function GameDetail() {
@@ -113,8 +113,8 @@ export default function GameDetail() {
             </button>
             <button
               className="btn danger"
-              onClick={() => {
-                if (confirm(`Supprimer « ${game.name} » et son historique ?`)) {
+              onClick={async () => {
+                if (await ask(`Supprimer « ${game.name} » et son historique ?`)) {
                   store.removeGame(game.id);
                   toast('Jeu supprimé');
                   nav('/collection');

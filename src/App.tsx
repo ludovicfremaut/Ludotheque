@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
-import { Orbs, Toaster } from './ui/components';
+import { Asker, Orbs, Toaster } from './ui/components';
 import { useStore } from './services/store';
 import Home from './pages/Home';
 import Collection from './pages/Collection';
@@ -103,6 +103,7 @@ export default function App() {
         ))}
       </nav>
       <Toaster />
+      <Asker />
     </div>
   );
 }

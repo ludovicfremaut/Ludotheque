@@ -53,7 +53,7 @@ class Store {
       clearTimeout(this.timer);
       this.timer = setTimeout(() => {
         const { ready: _r, ...data } = this.state;
-        void this.storage.save(KEY, data);
+        this.storage.save(KEY, data).catch((e) => console.warn("Sauvegarde locale impossible", e));
       }, 150);
     }
   }

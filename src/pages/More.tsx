@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { collectionStats, exportCsv } from '../core';
 import { download } from '../services/image';
 import { store, useStore, type State } from '../services/store';
-import { Cover, Empty, GameCard, GameRow, toast } from '../ui/components';
+import { ask, Cover, Empty, GameCard, GameRow, toast } from '../ui/components';
 
 const LINKS = [
   ['/ce-soir', '✨', 'Ce soir on joue', 'Suggestions avec score de correspondance'],
@@ -318,7 +318,7 @@ export function Settings() {
               try {
                 const data = JSON.parse(await f.text());
                 if (!Array.isArray(data.games)) throw new Error();
-                if (confirm(`Remplacer la ludothèque actuelle par cette sauvegarde (${data.games.length} jeux) ?`)) {
+                if (await ask(`Remplacer la ludothèque actuelle par cette sauvegarde (${data.games.length} jeux) ?`)) {
                   store.replaceAll(data);
                   toast('Sauvegarde restaurée');
                 }
@@ -332,10 +332,10 @@ export function Settings() {
       <section className="glass card stack">
         <h3>Zone sensible</h3>
         <div className="row">
-          <button className="btn" onClick={() => (confirm('Charger la collection de démo ? Vos jeux actuels seront remplacés.') && store.loadDemo(), undefined)}>
+          <button className="btn" onClick={async () => (await ask('Charger la collection de démo ? Vos jeux actuels seront remplacés.')) && store.loadDemo()}>
             ✨ Charger la démo
           </button>
-          <button className="btn danger" onClick={() => confirm('Tout effacer ? Cette action est irréversible.') && (store.replaceAll({}), toast('Ludothèque vidée'))}>
+          <button className="btn danger" onClick={async () => { if (await ask('Tout effacer ? Cette action est irréversible.')) { store.replaceAll({}); toast('Ludothèque vidée'); } }}>
             🗑 Tout effacer
           </button>
         </div>
