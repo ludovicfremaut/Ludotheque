@@ -1,0 +1,252 @@
+[
+ {
+  "name": "Wingspan Pocket",
+  "minPlayers": 1,
+  "maxPlayers": 5,
+  "duration": 30,
+  "age": 8,
+  "kind": "Stratégie, combinaisons",
+  "pitch": "Version légère et nomade de Wingspan avec 106 oiseaux.",
+  "tags": [
+   "Stratégie",
+   "Nature"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "The Old King's Crown",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "duration": 60,
+  "age": 12,
+  "kind": "Stratégie expert",
+  "pitch": "Posez vos cartes face cachée et bluffez pour conquérir le royaume.",
+  "tags": [
+   "Stratégie",
+   "Expert",
+   "Bluff"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Terrasses de Kanoa",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "duration": 30,
+  "age": 10,
+  "kind": "Pose de tuiles",
+  "pitch": "Superposez des tuiles pour façonner un paysage en six tours.",
+  "tags": [
+   "Familial",
+   "Puzzle"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Greylune",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "duration": 60,
+  "age": 14,
+  "kind": "Placement d'ouvriers",
+  "pitch": "Devenez la figure la plus prestigieuse de la ville.",
+  "tags": [
+   "Stratégie"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Moon Colony Bloodbath",
+  "minPlayers": 1,
+  "maxPlayers": 5,
+  "duration": 45,
+  "age": 14,
+  "kind": "Construction de moteur",
+  "pitch": "Faites survivre une colonie lunaire face aux catastrophes.",
+  "tags": [
+   "Stratégie",
+   "Science-Fiction"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Cozy Stickerville",
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "duration": 45,
+  "age": 8,
+  "kind": "Coopératif, narratif",
+  "pitch": "Construisez un village à coups d'autocollants sur dix sessions.",
+  "tags": [
+   "Coopératif",
+   "Narratif"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Les Secrets de Warden Keene",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "duration": 25,
+  "age": 10,
+  "kind": "Enquête coopérative",
+  "pitch": "Résolvez onze enquêtes en lisant des épitaphes.",
+  "tags": [
+   "Coopératif",
+   "Enquête"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Vos Trucs Préférés",
+  "minPlayers": 3,
+  "maxPlayers": 6,
+  "duration": 30,
+  "age": 14,
+  "kind": "Ambiance, plis",
+  "pitch": "Un jeu de plis où la valeur des cartes dépend de vos goûts.",
+  "tags": [
+   "Ambiance",
+   "Cartes"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Orapa Mine",
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "duration": 20,
+  "age": 8,
+  "kind": "Déduction",
+  "pitch": "Localisez des pierres précieuses en envoyant des ondes.",
+  "tags": [
+   "Déduction"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Got Five !",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "duration": 15,
+  "age": 8,
+  "kind": "Logique, déduction",
+  "pitch": "Retrouvez vos cinq numéros secrets avant les autres.",
+  "tags": [
+   "Déduction",
+   "Familial"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Blood on the Clocktower",
+  "minPlayers": 6,
+  "maxPlayers": 21,
+  "duration": 70,
+  "age": 16,
+  "kind": "Rôles cachés",
+  "pitch": "Traquez ou aidez le démon caché parmi les villageois.",
+  "tags": [
+   "Ambiance",
+   "Rôles cachés"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Lucioles",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "duration": 45,
+  "age": 10,
+  "kind": "Coopératif, narratif",
+  "pitch": "Guidez votre partenaire à travers deux bandes dessinées interactives.",
+  "tags": [
+   "Coopératif",
+   "Duel",
+   "Narratif"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Red Notice",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "duration": 30,
+  "age": 10,
+  "kind": "Poursuite, bluff",
+  "pitch": "Faussaire contre agent du FBI, avec objectifs asymétriques.",
+  "tags": [
+   "Duel",
+   "Bluff"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "La Vallée des Tori",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "duration": 40,
+  "age": 10,
+  "kind": "Pose de tuiles",
+  "pitch": "Peignez une vallée japonaise : chaque tuile prise ouvre des choix.",
+  "tags": [
+   "Familial",
+   "Puzzle"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Au Bonheur des Chats",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "duration": 30,
+  "age": 8,
+  "kind": "Stratégie cozy",
+  "pitch": "Aménagez l'appartement de votre chat en alignant les couleurs.",
+  "tags": [
+   "Familial",
+   "Animaux"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Hues and Cues",
+  "minPlayers": 3,
+  "maxPlayers": 10,
+  "duration": 30,
+  "age": 8,
+  "kind": "Ambiance, visuel",
+  "pitch": "Faites deviner une teinte parmi 480 avec un ou deux mots.",
+  "tags": [
+   "Ambiance"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Wroth",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "duration": 60,
+  "age": 14,
+  "kind": "Contrôle de territoire",
+  "pitch": "Draftez des dés pour déployer des factions asymétriques.",
+  "tags": [
+   "Stratégie",
+   "Conflit"
+  ],
+  "year": 2026
+ },
+ {
+  "name": "Carnuta",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "duration": 25,
+  "age": 10,
+  "kind": "Gestion, collection",
+  "pitch": "Concoctez une potion magique pour le grand concours des druides.",
+  "tags": [
+   "Familial"
+  ],
+  "year": 2026
+ }
+]
