@@ -1,0 +1,156 @@
+import { useRef, useState } from 'react';
+import { uid, slugify, type Game } from '../core';
+import { fileToCover } from '../services/image';
+
+const list = (s: string) =>
+  s
+    .split(/[,|]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+export function emptyGame(partial: Partial<Game> = {}): Game {
+  return {
+    id: '',
+    name: '',
+    minPlayers: 2,
+    maxPlayers: 4,
+    minDuration: 30,
+    maxDuration: 45,
+    categories: [],
+    mechanics: [],
+    status: 'owned',
+    addedAt: new Date().toISOString(),
+    ...partial,
+  };
+}
+
+export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer' }: { initial: Game; onSubmit: (g: Game) => void; submitLabel?: string }) {
+  const [g, setG] = useState<Game>(initial);
+  const [cats, setCats] = useState(initial.categories.join(', '));
+  const [mecs, setMecs] = useState(initial.mechanics.join(', '));
+  const file = useRef<HTMLInputElement>(null);
+  const set = <K extends keyof Game>(k: K, v: Game[K]) => setG((x) => ({ ...x, [k]: v }));
+  const n = (v: string) => (v === '' ? undefined : Number(v));
+
+  return (
+    <form
+      className="stack"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!g.name.trim()) return;
+        onSubmit({
+          ...g,
+          name: g.name.trim(),
+          id: g.id || `${slugify(g.name)}-${uid().slice(0, 4)}`,
+          maxPlayers: Math.max(g.minPlayers, g.maxPlayers),
+          maxDuration: Math.max(g.minDuration, g.maxDuration),
+          categories: list(cats),
+          mechanics: list(mecs),
+        });
+      }}
+    >
+      <div className="row" style={{ alignItems: 'start', flexWrap: 'nowrap' }}>
+        <button type="button" className="drop" style={{ width: 120, flex: 'none', padding: g.image ? 0 : 20, overflow: 'hidden' }} onClick={() => file.current?.click()} aria-label="Changer la jaquette">
+          {g.image ? <img src={g.image} alt="" style={{ aspectRatio: '1', objectFit: 'cover' }} /> : <span className="faint">📷 Jaquette</span>}
+        </button>
+        <input
+          ref={file}
+          type="file"
+          accept="image/*"
+          hidden
+          onChange={async (e) => {
+            const f = e.target.files?.[0];
+            if (f) set('image', await fileToCover(f));
+          }}
+        />
+        <div className="stack grow" style={{ gap: 12 }}>
+          <label className="field">
+            Nom du jeu *
+            <input className="input" required value={g.name} onChange={(e) => set('name', e.target.value)} placeholder="ex. Azul" />
+          </label>
+          <div className="form-grid">
+            <label className="field">
+              Statut
+              <select className="select" value={g.status} onChange={(e) => set('status', e.target.value as Game['status'])}>
+                <option value="owned">Dans ma ludothèque</option>
+                <option value="wishlist">Liste d’envies</option>
+                <option value="preordered">Précommandé</option>
+                <option value="sold">Vendu / donné</option>
+              </select>
+            </label>
+            <label className="field">
+              Année
+              <input className="input" type="number" value={g.year ?? ''} onChange={(e) => set('year', n(e.target.value))} />
+            </label>
+          </div>
+        </div>
+      </div>
+      <div className="form-grid">
+        <label className="field">
+          Joueurs min
+          <input className="input" type="number" min={1} value={g.minPlayers} onChange={(e) => set('minPlayers', Number(e.target.value) || 1)} />
+        </label>
+        <label className="field">
+          Joueurs max
+          <input className="input" type="number" min={1} value={g.maxPlayers} onChange={(e) => set('maxPlayers', Number(e.target.value) || 1)} />
+        </label>
+        <label className="field">
+          Idéal à
+          <input className="input" type="number" min={1} value={g.bestPlayers ?? ''} onChange={(e) => set('bestPlayers', n(e.target.value))} />
+        </label>
+        <label className="field">
+          Durée min (min)
+          <input className="input" type="number" min={1} value={g.minDuration} onChange={(e) => set('minDuration', Number(e.target.value) || 5)} />
+        </label>
+        <label className="field">
+          Durée max (min)
+          <input className="input" type="number" min={1} value={g.maxDuration} onChange={(e) => set('maxDuration', Number(e.target.value) || 5)} />
+        </label>
+        <label className="field">
+          Âge min
+          <input className="input" type="number" min={2} value={g.age ?? ''} onChange={(e) => set('age', n(e.target.value))} />
+        </label>
+        <label className="field">
+          Complexité (1-5)
+          <input className="input" type="number" step="0.1" min={1} max={5} value={g.complexity ?? ''} onChange={(e) => set('complexity', n(e.target.value))} />
+        </label>
+        <label className="field">
+          Ma note (/10)
+          <input className="input" type="number" step="0.5" min={0} max={10} value={g.myRating ?? ''} onChange={(e) => set('myRating', n(e.target.value))} />
+        </label>
+      </div>
+      <div className="form-grid">
+        <label className="field">
+          Catégories (séparées par des virgules)
+          <input className="input" value={cats} onChange={(e) => setCats(e.target.value)} placeholder="Coopératif, Fantastique" />
+        </label>
+        <label className="field">
+          Mécaniques
+          <input className="input" value={mecs} onChange={(e) => setMecs(e.target.value)} placeholder="Draft, Placement de tuiles" />
+        </label>
+        <label className="field">
+          Éditeur
+          <input className="input" value={g.publisher ?? ''} onChange={(e) => set('publisher', e.target.value || undefined)} />
+        </label>
+        <label className="field">
+          Code-barres (EAN)
+          <input className="input" inputMode="numeric" value={g.ean ?? ''} onChange={(e) => set('ean', e.target.value.replace(/\D/g, '') || undefined)} />
+        </label>
+        <label className="field">
+          Emplacement
+          <input className="input" value={g.location ?? ''} onChange={(e) => set('location', e.target.value || undefined)} placeholder="Étagère du salon" />
+        </label>
+      </div>
+      <label className="field">
+        Description / notes
+        <textarea className="textarea" value={g.description ?? ''} onChange={(e) => set('description', e.target.value || undefined)} />
+      </label>
+      <label className="row" style={{ gap: 8 }}>
+        <input type="checkbox" checked={!!g.favorite} onChange={(e) => set('favorite', e.target.checked)} /> 💜 Coup de cœur
+      </label>
+      <button className="btn primary big" type="submit">
+        {submitLabel}
+      </button>
+    </form>
+  );
+}

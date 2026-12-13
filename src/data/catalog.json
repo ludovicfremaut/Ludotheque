@@ -1,0 +1,1606 @@
+[
+ {
+  "id": "7-wonders",
+  "name": "7 Wonders",
+  "year": 2010,
+  "ean": "5425016923870",
+  "bggId": 68448,
+  "image": "https://cf.geekdo-images.com/35h9Za_JvMMMtx_92kT0Jg__imagepage/img/Tw15F9cm5P1bxVU-wPIvdCW-r3E=/fit-in/900x600/filters:no_upscale():strip_icc()/pic7149798.jpg",
+  "minPlayers": 2,
+  "maxPlayers": 7,
+  "bestPlayers": 4,
+  "minDuration": 30,
+  "maxDuration": 30,
+  "age": 10,
+  "complexity": 2.33,
+  "rating": 7.7,
+  "categories": [
+   "Stratégie",
+   "Antiquité",
+   "Civilisation"
+  ],
+  "mechanics": [
+   "Draft de cartes",
+   "Collection",
+   "Développement"
+  ],
+  "description": "Prenez la tête d'une grande cité du monde antique. Exploitez les ressources naturelles de vos terres, participez à la marche en avant du progrès, développez vos relations commerciales et affirmez votre suprématie militaire."
+ },
+ {
+  "id": "azul",
+  "name": "Azul",
+  "year": 2017,
+  "ean": "681706711003",
+  "bggId": 230802,
+  "image": "https://cf.geekdo-images.com/aPSHJO0d0XOpQR5X-wJonw__imagepage/img/q4uWd2nXGeEkKDR8Cc2At17N6gU=/fit-in/900x600/filters:no_upscale():strip_icc()/pic6973671.png",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 30,
+  "maxDuration": 45,
+  "age": 8,
+  "complexity": 1.78,
+  "rating": 7.8,
+  "categories": [
+   "Abstrait",
+   "Puzzle"
+  ],
+  "mechanics": [
+   "Draft",
+   "Pattern Building",
+   "Placement de tuiles"
+  ],
+  "description": "Azul vous transporte à l'époque où le roi Manuel Ier demanda que l'intérieur de son palais soit décoré avec de magnifiques azulejos (carreaux de faïence)."
+ },
+ {
+  "id": "les-colons-de-catane",
+  "name": "Les Colons de Catane",
+  "year": 1995,
+  "ean": "029877030828",
+  "bggId": 13,
+  "image": "https://cf.geekdo-images.com/W3Bsga_uLP9kO91gZ7H8yw__imagepage/img/M_3Vg1j2HlNgkv7PL2xl2BJE2bw=/fit-in/900x600/filters:no_upscale():strip_icc()/pic2419375.jpg",
+  "minPlayers": 3,
+  "maxPlayers": 4,
+  "bestPlayers": 4,
+  "minDuration": 60,
+  "maxDuration": 120,
+  "age": 10,
+  "complexity": 2.32,
+  "rating": 7.1,
+  "categories": [
+   "Stratégie",
+   "Négociation",
+   "Civilisation"
+  ],
+  "mechanics": [
+   "Gestion de ressources",
+   "Dés",
+   "Échange",
+   "Construction"
+  ],
+  "description": "Collectez et échangez des ressources pour construire routes, colonies et villes. Devenez le maître de Catane !"
+ },
+ {
+  "id": "splendor",
+  "name": "Splendor",
+  "year": 2014,
+  "ean": "3558380045748",
+  "bggId": 148228,
+  "image": "https://cf.geekdo-images.com/rwOMxx4q5yuElIvo-1-OFw__imagepage/img/JQDK5FC2IpJJfHN0TkrUkLtU7-0=/fit-in/900x600/filters:no_upscale():strip_icc()/pic1904079.jpg",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 30,
+  "maxDuration": 30,
+  "age": 10,
+  "complexity": 1.79,
+  "rating": 7.4,
+  "categories": [
+   "Stratégie",
+   "Renaissance"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Moteur",
+   "Collection"
+  ],
+  "description": "Incarnez un riche marchand de la Renaissance. Acquérez mines, moyens de transport et boutiques pour transformer les pierres brutes en magnifiques joyaux."
+ },
+ {
+  "id": "wingspan",
+  "name": "Wingspan",
+  "year": 2019,
+  "ean": "644216627721",
+  "bggId": 266192,
+  "image": "https://cf.geekdo-images.com/yLZJCVLlIx4c7eJEWUNJ7w__imagepage/img/uIjeoKgHMcRtzRSR4MoUYl3nXxs=/fit-in/900x600/filters:no_upscale():strip_icc()/pic4458123.jpg",
+  "minPlayers": 1,
+  "maxPlayers": 5,
+  "bestPlayers": 3,
+  "minDuration": 40,
+  "maxDuration": 70,
+  "age": 10,
+  "complexity": 2.43,
+  "rating": 8.0,
+  "categories": [
+   "Stratégie",
+   "Animaux",
+   "Nature"
+  ],
+  "mechanics": [
+   "Moteur",
+   "Gestion de cartes",
+   "Placement"
+  ],
+  "description": "Vous êtes des passionnés d'oiseaux : chercheurs, observateurs, ornithologues ou collectionneurs. Vous tentez de découvrir et d'attirer les plus beaux oiseaux dans votre volière."
+ },
+ {
+  "id": "kingdomino",
+  "name": "Kingdomino",
+  "year": 2016,
+  "ean": "3558380086116",
+  "bggId": 204583,
+  "image": "https://cf.geekdo-images.com/3h9W8BfB_rltYUqDs2mjLw__imagepage/img/tzQI8JL_puqXTthZ9Fpo1JC0vVw=/fit-in/900x600/filters:no_upscale():strip_icc()/pic3132685.png",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 15,
+  "maxDuration": 15,
+  "age": 8,
+  "complexity": 1.21,
+  "rating": 7.4,
+  "categories": [
+   "Familial",
+   "Placement",
+   "Territoire"
+  ],
+  "mechanics": [
+   "Draft",
+   "Placement de tuiles",
+   "Pattern Building"
+  ],
+  "description": "Vous incarnez un seigneur en quête de terres pour étendre son royaume. Il vous faut explorer et conquérir les différents types de terrains pour développer votre domaine."
+ },
+ {
+  "id": "terraforming-mars",
+  "name": "Terraforming Mars",
+  "year": 2016,
+  "ean": "681706711201",
+  "bggId": 167791,
+  "image": "https://cf.geekdo-images.com/wg9oOLcsKvDesSUdZQ4rxw__imagepage/img/FS1RE8Ue6nk1pNbPI3l-OSapQGc=/fit-in/900x600/filters:no_upscale():strip_icc()/pic3536616.jpg",
+  "minPlayers": 1,
+  "maxPlayers": 5,
+  "bestPlayers": 3,
+  "minDuration": 120,
+  "maxDuration": 120,
+  "age": 12,
+  "complexity": 3.25,
+  "rating": 8.4,
+  "categories": [
+   "Stratégie",
+   "Science-Fiction",
+   "Expert"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Draft",
+   "Moteur",
+   "Tuiles"
+  ],
+  "description": "Dans Terraforming Mars, de puissantes corporations travaillent pour rendre Mars habitable. Augmentez la température, créez des océans et développez une atmosphère respirable."
+ },
+ {
+  "id": "through-the-ages",
+  "name": "Through the Ages",
+  "year": 2015,
+  "ean": "824968717912",
+  "bggId": 182028,
+  "image": "https://cf.geekdo-images.com/fVwPntkJKgaEo0rIC0RwpA__imagepage/img/TF5TpNBaWY-7UOPnkFqCommKe1g=/fit-in/900x600/filters:no_upscale():strip_icc()/pic2663291.jpg",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 120,
+  "maxDuration": 240,
+  "age": 14,
+  "complexity": 4.39,
+  "rating": 8.4,
+  "categories": [
+   "Stratégie",
+   "Civilisation",
+   "Expert"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Développement",
+   "Ressources"
+  ],
+  "description": "Guidez votre civilisation à travers les âges, de l'Antiquité à l'ère moderne. Développez votre science, votre culture et votre puissance militaire."
+ },
+ {
+  "id": "carcassonne",
+  "name": "Carcassonne",
+  "year": 2000,
+  "ean": "3558380084334",
+  "bggId": 822,
+  "image": "https://cf.geekdo-images.com/Z3upN53-fsVPUDimN9SpOA__imagepage/img/sT0kjr-Klona2rygvD8kURJgqdU=/fit-in/900x600/filters:no_upscale():strip_icc()/pic2337577.jpg",
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "bestPlayers": 3,
+  "minDuration": 30,
+  "maxDuration": 45,
+  "age": 7,
+  "complexity": 1.91,
+  "rating": 7.4,
+  "categories": [
+   "Familial",
+   "Médiéval",
+   "Territoire"
+  ],
+  "mechanics": [
+   "Placement de tuiles",
+   "Contrôle de zone"
+  ],
+  "description": "Développez le paysage autour de la cité médiévale fortifiée de Carcassonne. Placez vos meeples sur les routes, dans les villes, les champs et les abbayes."
+ },
+ {
+  "id": "ticket-to-ride",
+  "name": "Ticket to Ride",
+  "year": 2004,
+  "ean": "4005556269228",
+  "bggId": 9209,
+  "image": "https://cf.geekdo-images.com/ZWJg0dCdrWHxVnc0eFXK8w__imagepage/img/pMtyUIDEvmg-7gP1YrSHBt89eG0=/fit-in/900x600/filters:no_upscale():strip_icc()/pic66668.jpg",
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "bestPlayers": 4,
+  "minDuration": 30,
+  "maxDuration": 60,
+  "age": 8,
+  "complexity": 1.89,
+  "rating": 7.4,
+  "categories": [
+   "Familial",
+   "Trains"
+  ],
+  "mechanics": [
+   "Collection",
+   "Gestion de main",
+   "Routes"
+  ],
+  "description": "Reliez les grandes villes d'Amérique du Nord en collectionnant des cartes wagons et en construisant vos lignes de train."
+ },
+ {
+  "id": "7-wonders-duel",
+  "name": "7 Wonders Duel",
+  "year": 2015,
+  "ean": "3558380045755",
+  "bggId": 173346,
+  "image": "https://cf.geekdo-images.com/zdagMskTF7wJBPjX74XsRw__imagepage/img/HWASaNRjciPHcdGU3DF3QBkmW8I=/fit-in/900x600/filters:no_upscale():strip_icc()/pic2576399.jpg",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "bestPlayers": 2,
+  "minDuration": 30,
+  "maxDuration": 30,
+  "age": 10,
+  "complexity": 2.23,
+  "rating": 8.1,
+  "categories": [
+   "Stratégie",
+   "Antiquité",
+   "Deux joueurs"
+  ],
+  "mechanics": [
+   "Draft de cartes",
+   "Collection"
+  ],
+  "description": "Prenez la tête d'une civilisation et affrontez votre adversaire dans cette version pour 2 joueurs de 7 Wonders. Trois voies vers la victoire : militaire, scientifique ou civil."
+ },
+ {
+  "id": "patchwork",
+  "name": "Patchwork",
+  "year": 2014,
+  "ean": "3558380074670",
+  "bggId": 163412,
+  "image": "https://cf.geekdo-images.com/wLW7pFn0--20lEizEz5p3A__imagepage/img/StonJfcDIHsUMS3KN3OFuXcFZYk=/fit-in/900x600/filters:no_upscale():strip_icc()/pic2270442.jpg",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "bestPlayers": 2,
+  "minDuration": 15,
+  "maxDuration": 30,
+  "age": 8,
+  "complexity": 1.65,
+  "rating": 7.6,
+  "categories": [
+   "Abstrait",
+   "Deux joueurs",
+   "Puzzle"
+  ],
+  "mechanics": [
+   "Placement de tuiles",
+   "Gestion du temps"
+  ],
+  "description": "Créez le patchwork le plus esthétique et le plus complet. Choisissez vos pièces de tissu avec soin, en gérant au mieux votre temps et vos boutons."
+ },
+ {
+  "id": "codenames-duo",
+  "name": "Codenames Duo",
+  "year": 2017,
+  "ean": "3558380078388",
+  "bggId": 224037,
+  "image": "https://cf.geekdo-images.com/lr4SfQ4HkIjgbPp5u0A1QQ__imagepage/img/JGmxiK1TCKPDgmGWYP1pFBZ4JlE=/fit-in/900x600/filters:no_upscale():strip_icc()/pic3477870.png",
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "bestPlayers": 2,
+  "minDuration": 15,
+  "maxDuration": 15,
+  "age": 11,
+  "complexity": 1.27,
+  "rating": 7.2,
+  "categories": [
+   "Deux joueurs",
+   "Mots",
+   "Coopératif"
+  ],
+  "mechanics": [
+   "Association",
+   "Déduction"
+  ],
+  "description": "Version coopérative pour 2 joueurs du célèbre Codenames. Travaillez ensemble pour identifier tous vos agents avant que le temps ne s'écoule."
+ },
+ {
+  "id": "parks",
+  "name": "PARKS",
+  "year": 2019,
+  "ean": "853533008575",
+  "bggId": 266524,
+  "image": "https://cf.geekdo-images.com/mF2cSNRk2O6HtE45Sl9TcA__imagepage/img/qRL1MsS6e4Xiv-yhLlmHiHKR6lY=/fit-in/900x600/filters:no_upscale():strip_icc()/pic4852372.jpg",
+  "minPlayers": 1,
+  "maxPlayers": 5,
+  "bestPlayers": 3,
+  "minDuration": 40,
+  "maxDuration": 70,
+  "age": 10,
+  "complexity": 2.16,
+  "rating": 7.7,
+  "categories": [
+   "Familial",
+   "Nature",
+   "Collection"
+  ],
+  "mechanics": [
+   "Placement d'ouvriers",
+   "Collection"
+  ],
+  "description": "Parcourez les sentiers des parcs nationaux américains. Admirez les paysages, collectez des souvenirs et photographez la faune sauvage."
+ },
+ {
+  "id": "spirit-island",
+  "name": "Spirit Island",
+  "year": 2017,
+  "ean": "824968200728",
+  "bggId": 162886,
+  "image": "https://cf.geekdo-images.com/0QfiVAK3RQ8QrfFd0UuT8Q__imagepage/img/Xg8gCMsqdEhfPDHQPv0gvtJwYxU=/fit-in/900x600/filters:no_upscale():strip_icc()/pic3615739.png",
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 2,
+  "minDuration": 90,
+  "maxDuration": 120,
+  "age": 13,
+  "complexity": 3.98,
+  "rating": 8.3,
+  "categories": [
+   "Stratégie",
+   "Coopératif",
+   "Expert"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Pouvoirs variables",
+   "Coopération"
+  ],
+  "description": "Incarnez des esprits de la nature défendant leur île contre les envahisseurs colonisateurs. Travaillez ensemble pour repousser les intrus avant qu'ils ne détruisent l'île."
+ },
+ {
+  "id": "codenames",
+  "name": "Codenames",
+  "year": 2015,
+  "ean": "3558380045731",
+  "bggId": 178900,
+  "image": "https://cf.geekdo-images.com/F_KDEu0GjdClml8N7c8Imw__imagepage/img/rc_Do8f5v41nWEGcZZqo1or8kWc=/fit-in/900x600/filters:no_upscale():strip_icc()/pic2582929.jpg",
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "bestPlayers": 6,
+  "minDuration": 15,
+  "maxDuration": 15,
+  "age": 14,
+  "complexity": 1.31,
+  "rating": 7.6,
+  "categories": [
+   "Familial",
+   "Mots",
+   "Party Game"
+  ],
+  "mechanics": [
+   "Association",
+   "Équipes"
+  ],
+  "description": "Deux équipes s'affrontent. Les maîtres-espions donnent des indices d'un seul mot pour aider leurs coéquipiers à identifier leurs agents parmi 25 noms de code."
+ },
+ {
+  "id": "dixit",
+  "name": "Dixit",
+  "year": 2008,
+  "minPlayers": 3,
+  "maxPlayers": 8,
+  "bestPlayers": 6,
+  "minDuration": 30,
+  "maxDuration": 30,
+  "age": 8,
+  "complexity": 1.2,
+  "rating": 7.2,
+  "categories": [
+   "Ambiance",
+   "Familial",
+   "Onirique"
+  ],
+  "mechanics": [
+   "Narration",
+   "Vote",
+   "Bluff"
+  ],
+  "description": "Racontez une histoire à partir de cartes illustrées et faites deviner la vôtre… sans être trop évident.",
+  "publisher": "Libellud"
+ },
+ {
+  "id": "dobble",
+  "name": "Dobble",
+  "year": 2009,
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "bestPlayers": 5,
+  "minDuration": 10,
+  "maxDuration": 15,
+  "age": 6,
+  "complexity": 1.0,
+  "rating": 6.6,
+  "categories": [
+   "Ambiance",
+   "Enfants",
+   "Rapidité"
+  ],
+  "mechanics": [
+   "Reconnaissance visuelle",
+   "Rapidité"
+  ],
+  "description": "Trouvez avant les autres le symbole commun entre deux cartes.",
+  "publisher": "Zygomatic"
+ },
+ {
+  "id": "skyjo",
+  "name": "Skyjo",
+  "year": 2015,
+  "minPlayers": 2,
+  "maxPlayers": 8,
+  "bestPlayers": 4,
+  "minDuration": 15,
+  "maxDuration": 30,
+  "age": 8,
+  "complexity": 1.1,
+  "rating": 7.0,
+  "categories": [
+   "Familial",
+   "Cartes"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Stop ou encore"
+  ],
+  "description": "Faites le moins de points possible en remplaçant et révélant vos cartes.",
+  "publisher": "Magilano"
+ },
+ {
+  "id": "love-letter",
+  "name": "Love Letter",
+  "year": 2012,
+  "minPlayers": 2,
+  "maxPlayers": 6,
+  "bestPlayers": 4,
+  "minDuration": 20,
+  "maxDuration": 20,
+  "age": 10,
+  "complexity": 1.2,
+  "rating": 7.2,
+  "categories": [
+   "Cartes",
+   "Déduction",
+   "Bluff"
+  ],
+  "mechanics": [
+   "Déduction",
+   "Élimination"
+  ],
+  "description": "Faites parvenir votre lettre d'amour à la princesse grâce à seize cartes et beaucoup de déduction.",
+  "publisher": "Z-Man"
+ },
+ {
+  "id": "pandemic",
+  "name": "Pandemic",
+  "year": 2008,
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 4,
+  "minDuration": 45,
+  "maxDuration": 45,
+  "age": 8,
+  "complexity": 2.4,
+  "rating": 7.6,
+  "categories": [
+   "Coopératif",
+   "Stratégie",
+   "Médical"
+  ],
+  "mechanics": [
+   "Coopération",
+   "Gestion de main",
+   "Points d'action"
+  ],
+  "description": "Une équipe de spécialistes unit ses forces pour enrayer quatre épidémies mondiales.",
+  "publisher": "Z-Man"
+ },
+ {
+  "id": "the-crew",
+  "name": "The Crew",
+  "year": 2019,
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "bestPlayers": 4,
+  "minDuration": 20,
+  "maxDuration": 20,
+  "age": 10,
+  "complexity": 2.0,
+  "rating": 7.9,
+  "categories": [
+   "Coopératif",
+   "Cartes",
+   "Science-Fiction"
+  ],
+  "mechanics": [
+   "Plis",
+   "Coopération",
+   "Communication limitée"
+  ],
+  "description": "Un jeu de plis coopératif en 50 missions spatiales où la communication est limitée.",
+  "publisher": "Kosmos"
+ },
+ {
+  "id": "just-one",
+  "name": "Just One",
+  "year": 2018,
+  "minPlayers": 3,
+  "maxPlayers": 7,
+  "bestPlayers": 6,
+  "minDuration": 20,
+  "maxDuration": 20,
+  "age": 8,
+  "complexity": 1.0,
+  "rating": 7.6,
+  "categories": [
+   "Ambiance",
+   "Coopératif",
+   "Mots"
+  ],
+  "mechanics": [
+   "Association",
+   "Coopération"
+  ],
+  "description": "Donnez un indice en un mot… mais les doublons sont éliminés.",
+  "publisher": "Repos"
+ },
+ {
+  "id": "unlock",
+  "name": "Unlock!",
+  "year": 2017,
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "bestPlayers": 3,
+  "minDuration": 60,
+  "maxDuration": 60,
+  "age": 10,
+  "complexity": 2.0,
+  "rating": 7.3,
+  "categories": [
+   "Coopératif",
+   "Enquête",
+   "Escape game"
+  ],
+  "mechanics": [
+   "Énigmes",
+   "Coopération"
+  ],
+  "description": "Un escape game en cartes accompagné d'une application.",
+  "publisher": "Space Cowboys"
+ },
+ {
+  "id": "hanabi",
+  "name": "Hanabi",
+  "year": 2010,
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "bestPlayers": 4,
+  "minDuration": 25,
+  "maxDuration": 25,
+  "age": 8,
+  "complexity": 1.7,
+  "rating": 7.0,
+  "categories": [
+   "Coopératif",
+   "Cartes"
+  ],
+  "mechanics": [
+   "Communication limitée",
+   "Mémoire"
+  ],
+  "description": "Créez ensemble un feu d'artifice parfait… sans voir vos propres cartes.",
+  "publisher": "Cocktail Games"
+ },
+ {
+  "id": "6-qui-prend",
+  "name": "6 qui prend !",
+  "year": 1994,
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "bestPlayers": 5,
+  "minDuration": 45,
+  "maxDuration": 45,
+  "age": 8,
+  "complexity": 1.2,
+  "rating": 7.0,
+  "categories": [
+   "Familial",
+   "Cartes",
+   "Ambiance"
+  ],
+  "mechanics": [
+   "Pose simultanée",
+   "Placement"
+  ],
+  "description": "Évitez de ramasser les rangées de cartes et leurs têtes de bœufs.",
+  "publisher": "Gigamic"
+ },
+ {
+  "id": "cascadia",
+  "name": "Cascadia",
+  "year": 2021,
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 30,
+  "maxDuration": 45,
+  "age": 10,
+  "complexity": 1.9,
+  "rating": 7.9,
+  "categories": [
+   "Familial",
+   "Nature",
+   "Puzzle"
+  ],
+  "mechanics": [
+   "Placement de tuiles",
+   "Draft",
+   "Pattern Building"
+  ],
+  "description": "Composez un paysage du nord-ouest américain et ses habitats d'animaux.",
+  "publisher": "Flatout Games"
+ },
+ {
+  "id": "everdell",
+  "name": "Everdell",
+  "year": 2018,
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 40,
+  "maxDuration": 80,
+  "age": 13,
+  "complexity": 2.8,
+  "rating": 8.0,
+  "categories": [
+   "Stratégie",
+   "Animaux",
+   "Fantastique"
+  ],
+  "mechanics": [
+   "Placement d'ouvriers",
+   "Moteur",
+   "Gestion de main"
+  ],
+  "description": "Bâtissez une cité de créatures des bois au fil des saisons.",
+  "publisher": "Starling Games"
+ },
+ {
+  "id": "dune-imperium",
+  "name": "Dune: Imperium",
+  "year": 2020,
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 4,
+  "minDuration": 60,
+  "maxDuration": 120,
+  "age": 14,
+  "complexity": 3.0,
+  "rating": 8.4,
+  "categories": [
+   "Stratégie",
+   "Science-Fiction"
+  ],
+  "mechanics": [
+   "Deckbuilding",
+   "Placement d'ouvriers"
+  ],
+  "description": "Deckbuilding et placement d'ouvriers sur Arrakis.",
+  "publisher": "Dire Wolf"
+ },
+ {
+  "id": "brass-birmingham",
+  "name": "Brass: Birmingham",
+  "year": 2018,
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 4,
+  "minDuration": 60,
+  "maxDuration": 120,
+  "age": 14,
+  "complexity": 3.9,
+  "rating": 8.6,
+  "categories": [
+   "Stratégie",
+   "Expert",
+   "Économie"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Réseau",
+   "Économie"
+  ],
+  "description": "Développez votre empire industriel dans l'Angleterre de la révolution industrielle.",
+  "publisher": "Roxley"
+ },
+ {
+  "id": "ark-nova",
+  "name": "Ark Nova",
+  "year": 2021,
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 2,
+  "minDuration": 90,
+  "maxDuration": 150,
+  "age": 14,
+  "complexity": 3.8,
+  "rating": 8.5,
+  "categories": [
+   "Stratégie",
+   "Expert",
+   "Animaux"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Moteur",
+   "Placement de tuiles"
+  ],
+  "description": "Concevez un zoo moderne et soutenez des projets de conservation.",
+  "publisher": "Feuerland"
+ },
+ {
+  "id": "gloomhaven-les-machoires-du-lion",
+  "name": "Gloomhaven : Les Mâchoires du Lion",
+  "year": 2020,
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 2,
+  "minDuration": 30,
+  "maxDuration": 120,
+  "age": 14,
+  "complexity": 3.6,
+  "rating": 8.4,
+  "categories": [
+   "Coopératif",
+   "Aventure",
+   "Fantastique",
+   "Expert"
+  ],
+  "mechanics": [
+   "Campagne",
+   "Gestion de main",
+   "Combat tactique"
+  ],
+  "description": "Une campagne tactique coopérative, porte d'entrée de l'univers Gloomhaven.",
+  "publisher": "Cephalofair"
+ },
+ {
+  "id": "les-aventuriers-du-rail-europe",
+  "name": "Les Aventuriers du Rail Europe",
+  "year": 2005,
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "bestPlayers": 4,
+  "minDuration": 30,
+  "maxDuration": 60,
+  "age": 8,
+  "complexity": 1.9,
+  "rating": 7.5,
+  "categories": [
+   "Familial",
+   "Trains",
+   "Voyage"
+  ],
+  "mechanics": [
+   "Collection",
+   "Routes",
+   "Gestion de main"
+  ],
+  "description": "Reliez les grandes villes d'Europe par le rail.",
+  "publisher": "Days of Wonder"
+ },
+ {
+  "id": "small-world",
+  "name": "Small World",
+  "year": 2009,
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "bestPlayers": 4,
+  "minDuration": 40,
+  "maxDuration": 80,
+  "age": 8,
+  "complexity": 2.3,
+  "rating": 7.2,
+  "categories": [
+   "Stratégie",
+   "Fantastique",
+   "Conflit"
+  ],
+  "mechanics": [
+   "Contrôle de zone",
+   "Pouvoirs variables"
+  ],
+  "description": "Des peuples fantastiques se disputent un monde trop petit pour tous.",
+  "publisher": "Days of Wonder"
+ },
+ {
+  "id": "king-of-tokyo",
+  "name": "King of Tokyo",
+  "year": 2011,
+  "minPlayers": 2,
+  "maxPlayers": 6,
+  "bestPlayers": 4,
+  "minDuration": 30,
+  "maxDuration": 30,
+  "age": 8,
+  "complexity": 1.5,
+  "rating": 7.1,
+  "categories": [
+   "Familial",
+   "Ambiance",
+   "Monstres"
+  ],
+  "mechanics": [
+   "Dés",
+   "Élimination",
+   "Stop ou encore"
+  ],
+  "description": "Des monstres géants s'affrontent pour régner sur Tokyo à coups de dés.",
+  "publisher": "IELLO"
+ },
+ {
+  "id": "takenoko",
+  "name": "Takenoko",
+  "year": 2011,
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 45,
+  "maxDuration": 45,
+  "age": 8,
+  "complexity": 2.0,
+  "rating": 7.3,
+  "categories": [
+   "Familial",
+   "Animaux",
+   "Japon"
+  ],
+  "mechanics": [
+   "Placement de tuiles",
+   "Objectifs"
+  ],
+  "description": "Cultivez le bambou et nourrissez le panda de l'empereur.",
+  "publisher": "Bombyx"
+ },
+ {
+  "id": "jaipur",
+  "name": "Jaipur",
+  "year": 2009,
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "bestPlayers": 2,
+  "minDuration": 30,
+  "maxDuration": 30,
+  "age": 12,
+  "complexity": 1.5,
+  "rating": 7.5,
+  "categories": [
+   "Cartes",
+   "Duel",
+   "Commerce"
+  ],
+  "mechanics": [
+   "Collection",
+   "Gestion de main",
+   "Échange"
+  ],
+  "description": "Devenez le marchand personnel du Maharaja en un duel de commerce.",
+  "publisher": "Space Cowboys"
+ },
+ {
+  "id": "mysterium",
+  "name": "Mysterium",
+  "year": 2015,
+  "minPlayers": 2,
+  "maxPlayers": 7,
+  "bestPlayers": 5,
+  "minDuration": 42,
+  "maxDuration": 42,
+  "age": 10,
+  "complexity": 1.9,
+  "rating": 7.2,
+  "categories": [
+   "Coopératif",
+   "Enquête",
+   "Onirique"
+  ],
+  "mechanics": [
+   "Déduction",
+   "Communication limitée"
+  ],
+  "description": "Un fantôme guide des médiums grâce à des visions oniriques.",
+  "publisher": "Libellud"
+ },
+ {
+  "id": "loups-garous-de-thiercelieux",
+  "name": "Loups-Garous de Thiercelieux",
+  "year": 2001,
+  "minPlayers": 8,
+  "maxPlayers": 18,
+  "bestPlayers": 12,
+  "minDuration": 30,
+  "maxDuration": 30,
+  "age": 10,
+  "complexity": 1.3,
+  "rating": 6.9,
+  "categories": [
+   "Ambiance",
+   "Rôles cachés",
+   "Bluff"
+  ],
+  "mechanics": [
+   "Rôles cachés",
+   "Vote",
+   "Bluff"
+  ],
+  "description": "Les villageois doivent démasquer les loups-garous avant qu'il ne soit trop tard.",
+  "publisher": "Lui-même"
+ },
+ {
+  "id": "time-s-up",
+  "name": "Time's Up!",
+  "year": 1999,
+  "minPlayers": 4,
+  "maxPlayers": 12,
+  "bestPlayers": 6,
+  "minDuration": 45,
+  "maxDuration": 45,
+  "age": 12,
+  "complexity": 1.1,
+  "rating": 7.3,
+  "categories": [
+   "Ambiance",
+   "Mots",
+   "Équipes"
+  ],
+  "mechanics": [
+   "Mime",
+   "Équipes",
+   "Mémoire"
+  ],
+  "description": "Faites deviner des personnalités en trois manches de plus en plus contraintes.",
+  "publisher": "Repos"
+ },
+ {
+  "id": "dice-forge",
+  "name": "Dice Forge",
+  "year": 2017,
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 4,
+  "minDuration": 45,
+  "maxDuration": 45,
+  "age": 10,
+  "complexity": 1.9,
+  "rating": 7.3,
+  "categories": [
+   "Familial",
+   "Fantastique",
+   "Mythologie"
+  ],
+  "mechanics": [
+   "Construction de dés",
+   "Moteur"
+  ],
+  "description": "Forgez vos propres dés pour gagner les faveurs des dieux.",
+  "publisher": "Libellud"
+ },
+ {
+  "id": "quacks-of-quedlinburg",
+  "name": "Quacks of Quedlinburg",
+  "year": 2018,
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 4,
+  "minDuration": 45,
+  "maxDuration": 45,
+  "age": 10,
+  "complexity": 1.9,
+  "rating": 7.8,
+  "categories": [
+   "Familial",
+   "Fantastique"
+  ],
+  "mechanics": [
+   "Stop ou encore",
+   "Bag building"
+  ],
+  "description": "Charlatans de foire, préparez vos potions sans les faire exploser.",
+  "publisher": "Schmidt"
+ },
+ {
+  "id": "root",
+  "name": "Root",
+  "year": 2018,
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 4,
+  "minDuration": 60,
+  "maxDuration": 90,
+  "age": 10,
+  "complexity": 3.7,
+  "rating": 8.0,
+  "categories": [
+   "Stratégie",
+   "Animaux",
+   "Conflit"
+  ],
+  "mechanics": [
+   "Asymétrie",
+   "Contrôle de zone",
+   "Gestion de main"
+  ],
+  "description": "Des factions animales asymétriques s'affrontent pour la forêt.",
+  "publisher": "Leder Games"
+ },
+ {
+  "id": "scythe",
+  "name": "Scythe",
+  "year": 2016,
+  "minPlayers": 1,
+  "maxPlayers": 5,
+  "bestPlayers": 4,
+  "minDuration": 90,
+  "maxDuration": 115,
+  "age": 14,
+  "complexity": 3.4,
+  "rating": 8.1,
+  "categories": [
+   "Stratégie",
+   "Expert",
+   "Uchronie"
+  ],
+  "mechanics": [
+   "Contrôle de zone",
+   "Moteur",
+   "Pouvoirs variables"
+  ],
+  "description": "Une Europe uchronique des années 1920 peuplée de méchas.",
+  "publisher": "Stonemaier"
+ },
+ {
+  "id": "concept",
+  "name": "Concept",
+  "year": 2013,
+  "minPlayers": 4,
+  "maxPlayers": 12,
+  "bestPlayers": 6,
+  "minDuration": 40,
+  "maxDuration": 40,
+  "age": 10,
+  "complexity": 1.4,
+  "rating": 6.9,
+  "categories": [
+   "Ambiance",
+   "Mots"
+  ],
+  "mechanics": [
+   "Association",
+   "Communication"
+  ],
+  "description": "Faites deviner des mots et des expressions avec des icônes universelles.",
+  "publisher": "Repos"
+ },
+ {
+  "id": "sushi-go",
+  "name": "Sushi Go!",
+  "year": 2013,
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "bestPlayers": 4,
+  "minDuration": 15,
+  "maxDuration": 15,
+  "age": 8,
+  "complexity": 1.2,
+  "rating": 7.0,
+  "categories": [
+   "Familial",
+   "Cartes",
+   "Cuisine"
+  ],
+  "mechanics": [
+   "Draft",
+   "Collection"
+  ],
+  "description": "Draftez le meilleur assortiment de sushis.",
+  "publisher": "Gamewright"
+ },
+ {
+  "id": "kingdom-builder",
+  "name": "Kingdom Builder",
+  "year": 2012,
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 4,
+  "minDuration": 45,
+  "maxDuration": 45,
+  "age": 8,
+  "complexity": 2.0,
+  "rating": 6.9,
+  "categories": [
+   "Familial",
+   "Territoire"
+  ],
+  "mechanics": [
+   "Placement",
+   "Objectifs"
+  ],
+  "description": "Construisez votre royaume selon des objectifs différents à chaque partie.",
+  "publisher": "Queen Games"
+ },
+ {
+  "id": "les-mysteres-de-pekin",
+  "name": "Les Mystères de Pékin",
+  "year": 1987,
+  "minPlayers": 2,
+  "maxPlayers": 6,
+  "bestPlayers": 4,
+  "minDuration": 60,
+  "maxDuration": 60,
+  "age": 10,
+  "complexity": 2.0,
+  "rating": 6.5,
+  "categories": [
+   "Enquête",
+   "Déduction"
+  ],
+  "mechanics": [
+   "Déduction",
+   "Mémoire"
+  ],
+  "description": "Une enquête de déduction dans la Chine ancienne.",
+  "publisher": "Jumbo"
+ },
+ {
+  "id": "hitster",
+  "name": "Hitster",
+  "year": 2022,
+  "minPlayers": 2,
+  "maxPlayers": 10,
+  "bestPlayers": 6,
+  "minDuration": 30,
+  "maxDuration": 30,
+  "age": 16,
+  "complexity": 1.0,
+  "rating": 7.6,
+  "categories": [
+   "Ambiance",
+   "Musique",
+   "Quiz"
+  ],
+  "mechanics": [
+   "Chronologie",
+   "Équipes"
+  ],
+  "description": "Écoutez des tubes et classez-les dans l'ordre chronologique de votre frise.",
+  "publisher": "Jumbo"
+ },
+ {
+  "id": "flip-7",
+  "name": "Flip 7",
+  "year": 2024,
+  "minPlayers": 3,
+  "maxPlayers": 18,
+  "bestPlayers": 6,
+  "minDuration": 20,
+  "maxDuration": 20,
+  "age": 8,
+  "complexity": 1.0,
+  "rating": 7.4,
+  "categories": [
+   "Familial",
+   "Cartes",
+   "Stop ou encore"
+  ],
+  "mechanics": [
+   "Stop ou encore",
+   "Prise de risque"
+  ],
+  "description": "Retournez des cartes sans tirer de doublon… ou perdez tout.",
+  "publisher": "The OP"
+ },
+ {
+  "id": "harmonies",
+  "name": "Harmonies",
+  "year": 2024,
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 30,
+  "maxDuration": 45,
+  "age": 10,
+  "complexity": 1.9,
+  "rating": 8.0,
+  "categories": [
+   "Familial",
+   "Nature",
+   "Puzzle"
+  ],
+  "mechanics": [
+   "Pattern Building",
+   "Draft",
+   "Placement"
+  ],
+  "description": "Façonnez des paysages et accueillez-y des animaux.",
+  "publisher": "Libellud"
+ },
+ {
+  "id": "seti",
+  "name": "SETI",
+  "year": 2024,
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 40,
+  "maxDuration": 160,
+  "age": 14,
+  "complexity": 3.9,
+  "rating": 8.4,
+  "categories": [
+   "Stratégie",
+   "Expert",
+   "Science-Fiction"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Moteur"
+  ],
+  "description": "Recherchez une intelligence extraterrestre grâce à la science.",
+  "publisher": "Czech Games Edition"
+ },
+ {
+  "id": "sky-team",
+  "name": "Sky Team",
+  "year": 2023,
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "bestPlayers": 2,
+  "minDuration": 15,
+  "maxDuration": 15,
+  "age": 12,
+  "complexity": 1.9,
+  "rating": 8.0,
+  "categories": [
+   "Coopératif",
+   "Duel",
+   "Aviation"
+  ],
+  "mechanics": [
+   "Placement de dés",
+   "Communication limitée"
+  ],
+  "description": "Pilote et copilote font atterrir leur avion en silence.",
+  "publisher": "Scorpion Masqué"
+ },
+ {
+  "id": "faraway",
+  "name": "Faraway",
+  "year": 2023,
+  "minPlayers": 2,
+  "maxPlayers": 6,
+  "bestPlayers": 3,
+  "minDuration": 20,
+  "maxDuration": 20,
+  "age": 10,
+  "complexity": 1.8,
+  "rating": 7.5,
+  "categories": [
+   "Familial",
+   "Cartes",
+   "Fantastique"
+  ],
+  "mechanics": [
+   "Collection",
+   "Comptage à rebours"
+  ],
+  "description": "Explorez Alunya et comptez vos points… à l'envers.",
+  "publisher": "Catch Up Games"
+ },
+ {
+  "id": "akropolis",
+  "name": "Akropolis",
+  "year": 2022,
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 25,
+  "maxDuration": 25,
+  "age": 8,
+  "complexity": 1.8,
+  "rating": 7.7,
+  "categories": [
+   "Familial",
+   "Antiquité",
+   "Puzzle"
+  ],
+  "mechanics": [
+   "Placement de tuiles",
+   "Empilement"
+  ],
+  "description": "Bâtissez une cité grecque en hauteur et en largeur.",
+  "publisher": "Gigamic"
+ },
+ {
+  "id": "heat-pedal-to-the-metal",
+  "name": "Heat: Pedal to the Metal",
+  "year": 2022,
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "bestPlayers": 4,
+  "minDuration": 30,
+  "maxDuration": 60,
+  "age": 10,
+  "complexity": 2.2,
+  "rating": 8.0,
+  "categories": [
+   "Course",
+   "Stratégie",
+   "Familial"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Course",
+   "Prise de risque"
+  ],
+  "description": "Pilotez votre bolide vintage en gérant chaleur et virages.",
+  "publisher": "Days of Wonder"
+ },
+ {
+  "id": "earth",
+  "name": "Earth",
+  "year": 2023,
+  "minPlayers": 1,
+  "maxPlayers": 5,
+  "bestPlayers": 3,
+  "minDuration": 45,
+  "maxDuration": 90,
+  "age": 14,
+  "complexity": 2.8,
+  "rating": 7.8,
+  "categories": [
+   "Stratégie",
+   "Nature"
+  ],
+  "mechanics": [
+   "Moteur",
+   "Placement de cartes"
+  ],
+  "description": "Construisez un écosystème foisonnant de plantes et de terrains.",
+  "publisher": "Inside the Box"
+ },
+ {
+  "id": "lost-cities",
+  "name": "Lost Cities",
+  "year": 1999,
+  "minPlayers": 2,
+  "maxPlayers": 2,
+  "bestPlayers": 2,
+  "minDuration": 30,
+  "maxDuration": 30,
+  "age": 10,
+  "complexity": 1.5,
+  "rating": 7.1,
+  "categories": [
+   "Duel",
+   "Cartes",
+   "Aventure"
+  ],
+  "mechanics": [
+   "Gestion de main",
+   "Prise de risque"
+  ],
+  "description": "Financez des expéditions vers des cités perdues sans vous ruiner.",
+  "publisher": "Kosmos"
+ },
+ {
+  "id": "wavelength",
+  "name": "Wavelength",
+  "year": 2019,
+  "minPlayers": 2,
+  "maxPlayers": 12,
+  "bestPlayers": 6,
+  "minDuration": 30,
+  "maxDuration": 45,
+  "age": 14,
+  "complexity": 1.1,
+  "rating": 7.4,
+  "categories": [
+   "Ambiance",
+   "Équipes"
+  ],
+  "mechanics": [
+   "Communication",
+   "Équipes"
+  ],
+  "description": "Placez l'aiguille sur la bonne longueur d'onde grâce à un indice.",
+  "publisher": "Palm Court"
+ },
+ {
+  "id": "decrypto",
+  "name": "Decrypto",
+  "year": 2018,
+  "minPlayers": 3,
+  "maxPlayers": 8,
+  "bestPlayers": 4,
+  "minDuration": 15,
+  "maxDuration": 45,
+  "age": 12,
+  "complexity": 1.8,
+  "rating": 7.7,
+  "categories": [
+   "Ambiance",
+   "Équipes",
+   "Mots"
+  ],
+  "mechanics": [
+   "Déduction",
+   "Communication"
+  ],
+  "description": "Transmettez des codes secrets à votre équipe sans être intercepté.",
+  "publisher": "Le Scorpion Masqué"
+ },
+ {
+  "id": "calico",
+  "name": "Calico",
+  "year": 2020,
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 30,
+  "maxDuration": 45,
+  "age": 10,
+  "complexity": 2.2,
+  "rating": 7.6,
+  "categories": [
+   "Familial",
+   "Puzzle",
+   "Animaux"
+  ],
+  "mechanics": [
+   "Placement de tuiles",
+   "Pattern Building"
+  ],
+  "description": "Cousez la couette la plus douillette et attirez des chats.",
+  "publisher": "Flatout Games"
+ },
+ {
+  "id": "mind-mgmt",
+  "name": "Mind MGMT",
+  "year": 2021,
+  "minPlayers": 1,
+  "maxPlayers": 5,
+  "bestPlayers": 4,
+  "minDuration": 60,
+  "maxDuration": 60,
+  "age": 13,
+  "complexity": 2.9,
+  "rating": 7.9,
+  "categories": [
+   "Déduction",
+   "Enquête",
+   "Asymétrie"
+  ],
+  "mechanics": [
+   "Mouvement caché",
+   "Déduction"
+  ],
+  "description": "Un recruteur caché face à une équipe d'agents dans un monde d'influence.",
+  "publisher": "Off the Page"
+ },
+ {
+  "id": "les-secrets-de-warden-keene",
+  "name": "Les Secrets de Warden Keene",
+  "year": 2025,
+  "minPlayers": 1,
+  "maxPlayers": 4,
+  "bestPlayers": 3,
+  "minDuration": 15,
+  "maxDuration": 30,
+  "age": 10,
+  "complexity": 1.6,
+  "rating": 7.3,
+  "categories": [
+   "Coopératif",
+   "Enquête"
+  ],
+  "mechanics": [
+   "Déduction",
+   "Coopération"
+  ],
+  "description": "Résolvez onze enquêtes en lisant les épitaphes d'un cimetière."
+ },
+ {
+  "id": "cozy-stickerville",
+  "name": "Cozy Stickerville",
+  "year": 2025,
+  "minPlayers": 1,
+  "maxPlayers": 6,
+  "bestPlayers": 4,
+  "minDuration": 30,
+  "maxDuration": 60,
+  "age": 8,
+  "complexity": 1.6,
+  "rating": 7.6,
+  "categories": [
+   "Coopératif",
+   "Narratif",
+   "Familial"
+  ],
+  "mechanics": [
+   "Campagne",
+   "Autocollants"
+  ],
+  "description": "Construisez un village à coups d'autocollants sur dix sessions."
+ },
+ {
+  "id": "orapa-mine",
+  "name": "Orapa Mine",
+  "year": 2025,
+  "minPlayers": 2,
+  "maxPlayers": 5,
+  "bestPlayers": 4,
+  "minDuration": 20,
+  "maxDuration": 20,
+  "age": 8,
+  "complexity": 1.7,
+  "rating": 7.2,
+  "categories": [
+   "Déduction",
+   "Familial"
+  ],
+  "mechanics": [
+   "Déduction"
+  ],
+  "description": "Localisez des pierres précieuses en envoyant des ondes dans la mine."
+ }
+]
