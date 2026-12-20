@@ -164,10 +164,13 @@ async function chat(req: Request, env: Env, ctx: ExecutionContext) {
 
   const out = await env.AI.run(MODEL, {
     messages: [{ role: 'system', content: `${SYSTEM}\n\n${context}` }, ...messages],
-    max_tokens: 1200,
+    max_tokens: 2000,
     temperature: 0.6,
+    chat_template_kwargs: { enable_thinking: false },
   });
-  return { text: textOf(out).trim() || "Je n'ai pas de réponse pour l'instant, réessayez." };
+  const text = textOf(out).trim();
+  if (!text) console.warn('Réponse vide', JSON.stringify(out).slice(0, 800));
+  return text ? { text } : { text: "Je n'ai pas de réponse pour l'instant, réessayez.", debug: JSON.stringify(out).slice(0, 400) };
 }
 
 async function identify(req: Request, env: Env) {
@@ -189,8 +192,9 @@ Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le
         ],
       },
     ],
-    max_tokens: 800,
+    max_tokens: 1000,
     temperature: 0.1,
+    chat_template_kwargs: { enable_thinking: false },
   });
   const game = parseJsonLoose(textOf(out));
   return typeof game.name === 'string' ? game : { name: '', confidence: 0 };
