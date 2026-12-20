@@ -1,0 +1,185 @@
+/**
+ * Recherche d'un jeu par code-barres (EAN/UPC), uniquement avec des sources gratuites et sans clé :
+ *  1. Philibert (la plus grande boutique française de jeux de société) : sa recherche accepte l'EAN
+ *     et l'adresse de chaque fiche se termine par l'EAN, ce qui permet de vérifier la correspondance exacte.
+ *  2. UPCitemdb (offre d'essai gratuite) et Open Products Facts en repli, surtout pour les jeux importés.
+ * Les réponses sont gardées en cache (30 jours si trouvé, 1 jour sinon) pour ménager les sources.
+ */
+
+export interface EanGame {
+  ean: string;
+  name: string;
+  image?: string;
+  publisher?: string;
+  minPlayers?: number;
+  maxPlayers?: number;
+  minDuration?: number;
+  maxDuration?: number;
+  age?: number;
+  url?: string;
+  source: 'philibert' | 'upcitemdb' | 'openproductsfacts';
+}
+
+const PHILIBERT = 'https://www.philibertnet.com';
+const HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (compatible; LudothequeLumo/1.0; +https://ludovicfremaut.github.io/Ludotheque/)',
+  'Accept-Language': 'fr-FR,fr;q=0.9',
+  Accept: 'text/html,application/json',
+};
+
+export const digitsOf = (code: string) => code.replace(/\D/g, '');
+
+/** EAN-13 et UPC-A (12 chiffres) désignent le même produit : 0 + UPC = EAN. */
+export function sameCode(a: string, b: string) {
+  const x = digitsOf(a).replace(/^0+/, '');
+  const y = digitsOf(b).replace(/^0+/, '');
+  return !!x && x === y;
+}
+
+const decode = (s: string) =>
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;|&rsquo;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+async function get(url: string, timeoutMs = 8000): Promise<Response | null> {
+  try {
+    const res = await fetch(url, { headers: HEADERS, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
+    return res.ok ? res : null;
+  } catch {
+    return null;
+  }
+}
+
+/* ---------------------------------------------------------------- Philibert */
+
+/**
+ * Fiches produit d'une page de résultats Philibert, avec l'EAN quand l'adresse le porte
+ * (« /fr/matagot/46983-room-25-ultimate-3760146647572.html »).
+ */
+export function philibertResults(html: string): { url: string; ean?: string }[] {
+  const seen = new Map<string, string | undefined>();
+  for (const m of html.matchAll(/href="((?:https:\/\/www\.philibertnet\.com)?\/fr\/[^"/]+\/\d+-[^"]+?\.html)"/g)) {
+    const url = m[1].startsWith('/') ? PHILIBERT + m[1] : m[1];
+    if (!seen.has(url)) seen.set(url, /-(\d{8,14})\.html$/.exec(url)?.[1]);
+  }
+  return [...seen].map(([url, ean]) => ({ url, ean }));
+}
+
+const int = (s?: string) => (s ? parseInt(s, 10) : undefined);
+
+/** Lit une fiche produit Philibert : nom, jaquette, éditeur, joueurs, durée, âge, EAN. */
+export function parsePhilibertProduct(html: string, url: string): Omit<EanGame, 'source'> & { gtin?: string } {
+  const name = decode(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '');
+  const image = /property="og:image"\s+content="([^"]+)"/.exec(html)?.[1] ?? /content="([^"]+)"\s+property="og:image"/.exec(html)?.[1];
+  const gtin = /"gtin(?:13)?"\s*:\s*"(\d{8,14})"/.exec(html)?.[1];
+  const feature = (label: string) => {
+    const re = new RegExp(`product-features__name[^>]*>\\s*${label}\\s*<\\/[^>]+>([\\s\\S]{0,400}?)<\\/(?:li|div|dd|tr)>`, 'i');
+    const m = re.exec(html);
+    return m ? decode(m[1]) : undefined;
+  };
+  const top = [...html.matchAll(/product-top-features__item-label[^>]*>([^<]+)/g)].map((m) => decode(m[1]));
+  const game: Omit<EanGame, 'source'> & { gtin?: string } = { ean: gtin ?? '', name, url, gtin };
+  if (image) game.image = image;
+  const publisher = feature('[ÉE]diteur');
+  if (publisher) game.publisher = publisher;
+  for (const t of top) {
+    let m: RegExpExecArray | null;
+    if (/joueur/i.test(t)) {
+      if ((m = /(\d+)\s*(?:à|-)\s*(\d+)/.exec(t))) [game.minPlayers, game.maxPlayers] = [int(m[1]), int(m[2])];
+      else if ((m = /(?:\+|plus)\s*de\s*(\d+)/i.exec(t))) [game.minPlayers, game.maxPlayers] = [int(m[1]), int(m[1])! * 2];
+      else if ((m = /(\d+)/.exec(t))) game.minPlayers = game.maxPlayers = int(m[1]);
+    } else if ((m = /partir de\s*(\d+)\s*ans/i.exec(t))) game.age = int(m[1]);
+    else if (/\d\s*(?:mn|min|h)\b/i.test(t)) {
+      // « moins de 30mn », « 30mn à 1h », « 1h à 2h », « plus de 2h »
+      const mins = [...t.matchAll(/(\d+)\s*(mn|min|h)/gi)].map((x) => int(x[1])! * (/h/i.test(x[2]) ? 60 : 1));
+      if (/moins/i.test(t)) [game.minDuration, game.maxDuration] = [Math.min(15, mins[0]), mins[0]];
+      else if (/plus|\+/i.test(t)) [game.minDuration, game.maxDuration] = [mins[0], Math.round(mins[0] * 1.5)];
+      else if (mins.length >= 2) [game.minDuration, game.maxDuration] = [mins[0], mins[1]];
+      else if (mins.length) game.minDuration = game.maxDuration = mins[0];
+    }
+  }
+  return game;
+}
+
+async function fromPhilibert(code: string): Promise<EanGame | null> {
+  const res = await get(`${PHILIBERT}/fr/recherche?search_query=${code}`);
+  if (!res) return null;
+  const results = philibertResults(await res.text());
+  // La recherche est approximative : on ne garde que la fiche dont l'EAN est exactement celui scanné.
+  let url = results.find((r) => r.ean && sameCode(r.ean, code))?.url;
+  if (!url) {
+    // Anciennes fiches sans EAN dans l'adresse : on vérifie le code sur les premières d'entre elles.
+    const candidates = results.filter((r) => !r.ean).slice(0, 3);
+    for (const c of candidates) {
+      const page = await get(c.url);
+      if (!page) continue;
+      const html = await page.text();
+      const g = parsePhilibertProduct(html, c.url);
+      if (g.gtin && sameCode(g.gtin, code) && g.name) return { ...g, ean: code, source: 'philibert' };
+    }
+    return null;
+  }
+  const page = await get(url);
+  if (!page) return null;
+  const g = parsePhilibertProduct(await page.text(), url);
+  if (!g.name) return null;
+  delete g.gtin;
+  return { ...g, ean: code, source: 'philibert' };
+}
+
+/* ------------------------------------------------------- bases publiques */
+
+async function fromUpcItemDb(code: string): Promise<EanGame | null> {
+  const res = await get(`https://api.upcitemdb.com/prod/trial/lookup?upc=${code}`, 6000);
+  if (!res) return null;
+  const data = (await res.json()) as { items?: { title?: string; brand?: string; images?: string[] }[] };
+  const item = data.items?.[0];
+  if (!item?.title) return null;
+  return { ean: code, name: cleanTitle(item.title), publisher: item.brand || undefined, image: item.images?.[0], source: 'upcitemdb' };
+}
+
+async function fromOpenProductsFacts(code: string): Promise<EanGame | null> {
+  const res = await get(`https://world.openproductsfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_fr,brands,image_front_url`, 6000);
+  if (!res) return null;
+  const data = (await res.json()) as { status?: number; product?: { product_name?: string; product_name_fr?: string; brands?: string; image_front_url?: string } };
+  const p = data.product;
+  const name = p?.product_name_fr || p?.product_name;
+  if (!data.status || !name) return null;
+  return { ean: code, name: cleanTitle(name), publisher: p?.brands?.split(',')[0]?.trim() || undefined, image: p?.image_front_url, source: 'openproductsfacts' };
+}
+
+/** Retire le bruit des titres de bases marchandes (« Board Game », « Jeu de société », langues…). */
+export function cleanTitle(t: string) {
+  return decode(t)
+    .replace(/\s*[-–|:,]?\s*(?:a\s+)?(?:strategy\s+)?(?:board|card)\s*game\b.*$/i, '')
+    .replace(/\s*[-–|:,]?\s*jeu (?:de soci[ée]t[ée]|de cartes|de plateau)\b.*$/i, '')
+    .replace(/\s*[([](?:fr|vf|en|version fran[çc]aise|french edition)[)\]]\s*$/i, '')
+    .trim();
+}
+
+/* ----------------------------------------------------------------- entrée */
+
+export async function lookupEan(raw: string, ctx?: ExecutionContext): Promise<EanGame | null> {
+  const code = digitsOf(raw);
+  if (code.length < 8 || code.length > 14) return null;
+  const cache = (caches as unknown as { default: Cache }).default;
+  const key = new Request(`https://lumo.cache/ean-v1/${code.replace(/^0+/, '')}`);
+  const hit = await cache.match(key);
+  if (hit) return (await hit.json()) as EanGame | null;
+
+  // Philibert d'abord (fiche la plus complète), les bases publiques en parallèle comme filet.
+  const fallbacks = Promise.all([fromUpcItemDb(code).catch(() => null), fromOpenProductsFacts(code).catch(() => null)]);
+  const game = (await fromPhilibert(code).catch(() => null)) ?? (await fallbacks).find(Boolean) ?? null;
+
+  const put = cache.put(key, new Response(JSON.stringify(game), { headers: { 'Cache-Control': `max-age=${game ? 2592000 : 86400}` } }));
+  if (ctx) ctx.waitUntil(put);
+  else await put;
+  return game;
+}
