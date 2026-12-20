@@ -6,7 +6,17 @@ import App from './App';
 import { store } from './services/store';
 import './styles/app.css';
 
-registerSW({ immediate: true });
+// Mise à jour automatique : on vérifie la présence d'une nouvelle version au retour sur l'app
+// (iPhone garde l'app ouverte longtemps) et toutes les 30 minutes.
+registerSW({
+  immediate: true,
+  onRegisteredSW(_url, reg) {
+    if (!reg) return;
+    const check = () => void reg.update().catch(() => undefined);
+    setInterval(check, 30 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && check());
+  },
+});
 void store.init();
 
 createRoot(document.getElementById('root')!).render(

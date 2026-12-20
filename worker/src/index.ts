@@ -11,7 +11,7 @@
  *  POST /enrich    { name, publisher? }     → { game }  fiche pré-remplie par l'IA à partir du nom
  */
 
-import { lookupEan } from './ean';
+import { eanHints, lookupEan } from './ean';
 import { searchGames } from './search';
 
 interface Env {
@@ -250,7 +250,12 @@ export default {
         }
         if (path.endsWith('/ean')) {
           if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
-          return json({ game: await lookupEan(new URL(req.url).searchParams.get('code') ?? '', ctx) }, headers);
+          const code = new URL(req.url).searchParams.get('code') ?? '';
+          const game = await lookupEan(code, ctx);
+          if (game) return json({ game }, headers);
+          // Code inconnu partout : on propose les jeux de l'éditeur identifié par le préfixe du code.
+          const hints = await eanHints(code, (q) => searchGames(q, env, ctx, 40, false)).catch(() => ({ suggestions: [] }));
+          return json({ game: null, ...hints }, headers);
         }
         return json({ ok: true, name: 'Lumo', model: MODEL }, headers);
       }
