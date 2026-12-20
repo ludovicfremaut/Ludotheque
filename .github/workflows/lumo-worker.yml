@@ -52,3 +52,16 @@ jobs:
             -d '{"messages":[{"role":"user","content":"Quelles nouveautés me conseilles-tu d acheter chez Philibert ?"}],"collection":[{"n":"Azul","p":"2-4","d":45,"w":1.8,"c":["Abstrait"]}]}' \
             | tee /tmp/chat.json; echo
           grep -q '"text"' /tmp/chat.json
+      - name: Test de fumée (photo de boîte)
+        if: steps.token.outputs.ok == 'true'
+        env:
+          URL: https://ludotheque-lumo.fremaut.workers.dev
+          ORIGIN: https://ludovicfremaut.github.io
+        run: |
+          for img in \
+            "https://cf.geekdo-images.com/35h9Za_JvMMMtx_92kT0Jg__imagepage/img/Tw15F9cm5P1bxVU-wPIvdCW-r3E=/fit-in/900x600/filters:no_upscale():strip_icc()/pic7149798.jpg" \
+            "https://cf.geekdo-images.com/rwOMxx4q5yuElIvo-1-OFw__imagepage/img/JQDK5FC2IpJJfHN0TkrUkLtU7-0=/fit-in/900x600/filters:no_upscale():strip_icc()/pic1904079.jpg"; do
+            curl -fsSL "$img" -o /tmp/box.jpg
+            printf '{"image":"data:image/jpeg;base64,%s"}' "$(base64 -w0 /tmp/box.jpg)" > /tmp/req.json
+            curl -sS -X POST "$URL/identify" -H "Origin: $ORIGIN" -H 'Content-Type: application/json' --data-binary @/tmp/req.json | tee /tmp/id.json; echo
+          done

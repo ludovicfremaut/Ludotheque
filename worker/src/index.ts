@@ -197,7 +197,9 @@ Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le
     chat_template_kwargs: { enable_thinking: false },
   });
   const game = parseJsonLoose(textOf(out));
-  return typeof game.name === 'string' ? game : { name: '', confidence: 0 };
+  if (typeof game.name === 'string' && game.name) return game;
+  console.warn('Identification vide', JSON.stringify(out).slice(0, 800));
+  return { name: '', confidence: 0, debug: JSON.stringify(out).slice(0, 600) };
 }
 
 export default {
@@ -225,7 +227,8 @@ export default {
       const msg = String((e as Error)?.message ?? e);
       if (/4006|neuron|quota|limit|429|3040|capacity/i.test(msg))
         return json({ error: 'Lumo a atteint son quota gratuit du jour, réessayez demain.' }, headers, 429);
-      return json({ error: 'Lumo a rencontré une erreur, réessayez dans un instant.' }, headers, 502);
+      console.error('Erreur Lumo', msg);
+      return json({ error: 'Lumo a rencontré une erreur, réessayez dans un instant.', detail: msg.slice(0, 300) }, headers, 502);
     }
   },
 };
