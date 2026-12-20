@@ -37,3 +37,18 @@ jobs:
         run: npm ci && npx tsc --noEmit
       - if: steps.token.outputs.ok == 'true'
         run: npx wrangler deploy
+      - name: Test de fumée (santé, nouveautés Philibert, conversation)
+        if: steps.token.outputs.ok == 'true'
+        env:
+          URL: https://ludotheque-lumo.fremaut.workers.dev
+          ORIGIN: https://ludovicfremaut.github.io
+        run: |
+          sleep 5
+          curl -fsS "$URL" | tee /dev/stderr | grep -q '"name":"Lumo"'
+          echo; echo "--- /news"
+          curl -sS "$URL/news" | head -c 1500; echo
+          echo "--- /chat"
+          curl -sS -X POST "$URL/chat" -H "Origin: $ORIGIN" -H 'Content-Type: application/json' \
+            -d '{"messages":[{"role":"user","content":"Quelles nouveautés me conseilles-tu d acheter chez Philibert ?"}],"collection":[{"n":"Azul","p":"2-4","d":45,"w":1.8,"c":["Abstrait"]}]}' \
+            | tee /tmp/chat.json; echo
+          grep -q '"text"' /tmp/chat.json
