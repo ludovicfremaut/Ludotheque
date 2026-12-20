@@ -1,0 +1,25 @@
+name: Évaluation Lumo (photos de boîtes)
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Modèles Workers AI à comparer (séparés par des virgules)
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/lumo-eval.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c6ae1a59025401f3c8772938fa2a5b0e
+          MODELS: ${{ inputs.models }}
