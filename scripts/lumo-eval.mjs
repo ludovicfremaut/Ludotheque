@@ -30,3 +30,4 @@ for (const name of GAMES) {
   }
 }
 console.log(`\nRésultat : ${ok}/${total} reconnus`);
+
