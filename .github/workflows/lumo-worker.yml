@@ -1,0 +1,39 @@
+name: Déploiement Lumo (Worker gratuit)
+
+on:
+  push:
+    branches: [dev]
+    paths: ['worker/**', '.github/workflows/lumo-worker.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: c6ae1a59025401f3c8772938fa2a5b0e
+    defaults:
+      run:
+        working-directory: worker
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret CLOUDFLARE_API_TOKEN présent ?
+        id: token
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::notice::Secret CLOUDFLARE_API_TOKEN absent : déploiement du Worker ignoré."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.token.outputs.ok == 'true'
+        with:
+          node-version: 22
+      - if: steps.token.outputs.ok == 'true'
+        run: npm ci && npx tsc --noEmit
+      - if: steps.token.outputs.ok == 'true'
+        run: npx wrangler deploy
