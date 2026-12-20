@@ -130,22 +130,22 @@ async function fromBgg(q: string, token?: string): Promise<SearchHit[]> {
     .map((i) => ({ name: String(i.name), year: Number(i.yearpublished) || undefined, bggId: Number(i.objectid), url: `https://boardgamegeek.com/boardgame/${i.objectid}`, source: 'bgg' as const }));
 }
 
-export async function searchGames(raw: string, env: { BGG_TOKEN?: string }, ctx?: ExecutionContext): Promise<SearchHit[]> {
+export async function searchGames(raw: string, env: { BGG_TOKEN?: string }, ctx?: ExecutionContext, limit = 10, bgg = true): Promise<SearchHit[]> {
   const q = raw.trim().slice(0, 80);
   if (q.length < 2) return [];
   const cache = (caches as unknown as { default: Cache }).default;
-  const key = new Request(`https://lumo.cache/search-v1/${encodeURIComponent(slug(q))}`);
+  const key = new Request(`https://lumo.cache/search-v1/${limit}${bgg ? '' : 'n'}/${encodeURIComponent(slug(q))}`);
   const hit = await cache.match(key);
   if (hit) return (await hit.json()) as SearchHit[];
 
   let hits = rank(await fromPhilibert(q).catch(() => []), q);
   // Repli BoardGameGeek quand Philibert ne propose rien de proche.
   const close = hits.filter((h) => slug(h.name).includes(slug(q)) || slug(q).split(' ').every((w) => slug(h.name).includes(w)));
-  if (!close.length) {
+  if (!close.length && bgg) {
     const bgg = rank(await fromBgg(q, env.BGG_TOKEN).catch(() => []), q);
     hits = [...hits.slice(0, 4), ...bgg.slice(0, 6)];
   }
-  hits = hits.slice(0, 10);
+  hits = hits.slice(0, limit);
 
   const put = cache.put(key, new Response(JSON.stringify(hits), { headers: { 'Cache-Control': `max-age=${hits.length ? 86400 : 3600}` } }));
   if (ctx) ctx.waitUntil(put);

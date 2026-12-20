@@ -43,12 +43,20 @@ export interface EanHit extends Partial<Game> {
   source?: string;
 }
 
-export async function lookupEanOnline(endpoint: string, code: string): Promise<EanHit | null> {
-  const res = await fetch(`${endpoint.replace(/\/$/, '')}/ean?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
+/** Code inconnu partout : éditeur déduit du préfixe du code et ses jeux, à choisir. */
+export interface EanHints {
+  publisher?: string;
+  suggestions: OnlineHit[];
+}
+
+export async function lookupEanFull(endpoint: string, code: string): Promise<{ game: EanHit | null } & Partial<EanHints>> {
+  const res = await fetch(`${endpoint.replace(/\/$/, '')}/ean?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(25000) });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? 'Recherche du code-barres impossible');
-  return data.game ?? null;
+  return { game: data.game ?? null, publisher: data.publisher, suggestions: data.suggestions ?? [] };
 }
+
+export const lookupEanOnline = async (endpoint: string, code: string) => (await lookupEanFull(endpoint, code)).game;
 
 /** Fiche pré-remplie par l'IA à partir du nom du jeu. */
 export async function enrichByName(endpoint: string, name: string, publisher?: string): Promise<Partial<Game> & { confidence?: number }> {
