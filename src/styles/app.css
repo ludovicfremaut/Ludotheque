@@ -54,6 +54,7 @@ body {
   text-size-adjust: 100%;
 }
 html {
+  background: var(--bg);
   overflow-x: hidden;
   overflow-x: clip;
 }
@@ -110,7 +111,9 @@ p {
 /* ---------- Fond : orbes au clair de lune ---------- */
 .orbs {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100lvh;
   z-index: -1;
   overflow: hidden;
   background: radial-gradient(1200px 800px at 80% -10%, #1b1f4d 0%, transparent 60%),
@@ -266,7 +269,7 @@ p {
     display: none;
   }
   .main {
-    padding: calc(20px + var(--safe-t)) calc(16px + var(--safe-r)) calc(var(--nav-h) + var(--safe-b) + 40px)
+    padding: calc(20px + var(--safe-t)) calc(16px + var(--safe-r)) calc(var(--nav-h) + var(--safe-b) + 48px)
       calc(16px + var(--safe-l));
   }
   .tabbar {
@@ -274,18 +277,28 @@ p {
     grid-template-columns: repeat(5, 1fr);
     position: fixed;
     z-index: 40;
-    left: calc(10px + var(--safe-l));
-    right: calc(10px + var(--safe-r));
-    bottom: calc(10px + var(--safe-b));
-    max-width: 560px;
-    margin: 0 auto;
-    height: var(--nav-h);
-    padding: 8px;
-    border-radius: 26px;
-    background: rgba(13, 20, 51, 0.78);
-    border: 1px solid var(--line);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(var(--nav-h) + var(--safe-b));
+    padding: 8px calc(10px + var(--safe-r)) calc(8px + var(--safe-b)) calc(10px + var(--safe-l));
+    border-radius: 24px 24px 0 0;
+    background: rgba(9, 13, 34, 0.97);
+    border-top: 1px solid var(--line);
     backdrop-filter: blur(22px) saturate(1.4);
-    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(22px) saturate(1.4);
+    box-shadow: 0 -12px 30px -12px rgba(0, 0, 0, 0.8);
+  }
+  /* Fondu au-dessus de la barre : le contenu s'efface au lieu d'être coupé net */
+  .tabbar::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 28px;
+    background: linear-gradient(to top, rgba(7, 11, 29, 0.9), transparent);
+    pointer-events: none;
   }
   .tab {
     display: flex;
