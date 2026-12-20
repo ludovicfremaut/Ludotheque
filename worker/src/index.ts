@@ -15,6 +15,8 @@ interface Env {
 
 /** Gemma 4 : disponible sur l'offre gratuite, multimodal (texte + image). */
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
+/** Modèle utilisé pour reconnaître les boîtes en photo. */
+const VISION_MODEL = MODEL;
 
 const PHILIBERT = 'https://www.philibertnet.com';
 /** Pages lues : nouveautés (2 pages) et jeux à venir. */
@@ -173,10 +175,14 @@ async function chat(req: Request, env: Env, ctx: ExecutionContext) {
   return text ? { text } : { text: "Je n'ai pas de réponse pour l'instant, réessayez.", debug: JSON.stringify(out).slice(0, 400) };
 }
 
+/** Modèles de vision gratuits comparables (le paramètre `model` sert aux tests). */
+const VISION_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/thinkingmachines/inkling-2-small'];
+
 async function identify(req: Request, env: Env) {
-  const { image } = (await req.json()) as { image?: string };
+  const { image, model } = (await req.json()) as { image?: string; model?: string };
+  const visionModel = model && VISION_MODELS.includes(model) ? model : VISION_MODEL;
   if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 4_000_000) return null;
-  const out = await env.AI.run(MODEL, {
+  const out = await env.AI.run(visionModel, {
     messages: [
       {
         role: 'user',

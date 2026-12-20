@@ -1,42 +1,32 @@
-// Compare les modèles Workers AI sur de vraies photos de boîtes (lancé par .github/workflows/lumo-eval.yml).
-const { CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: account } = process.env;
+// Compare les modèles de vision gratuits sur de vraies photos de boîtes, via le Worker Lumo.
+// Lancé par .github/workflows/lumo-eval.yml.
+const URL = 'https://ludotheque-lumo.fremaut.workers.dev/identify';
 const UA = 'LudothequeLumoCI/1.0 (github.com/ludovicfremaut/Ludotheque)';
-const MODELS = (process.env.MODELS || '@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-4-scout-17b-16e-instruct,@cf/thinkingmachines/inkling-2-small,@cf/mistralai/mistral-small-3.1-24b-instruct').split(',');
-const QUERIES = ['Carcassonne game box', 'Ticket to Ride board game box', 'Pandemic board game box', 'Azul board game box', '7 Wonders board game box', 'Dixit board game box', 'Catan box', 'Codenames box', 'Splendor board game', 'Dobble'];
-const PROMPT = `Identifie ce jeu de société à partir de la photo de sa boîte. Lis d'abord le titre écrit sur la boîte. Réponds UNIQUEMENT avec un objet JSON : {"name": string, "confidence": nombre entre 0 et 1}`;
+const MODELS = (process.env.MODELS || '@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-4-scout-17b-16e-instruct,@cf/mistralai/mistral-small-3.1-24b-instruct,@cf/thinkingmachines/inkling-2-small').split(',');
+const PAGES = ['Ticket_to_Ride_(board_game)', 'Pandemic_(board_game)', 'Azul_(board_game)', '7_Wonders_(board_game)', 'Dixit_(board_game)', 'Codenames_(board_game)', 'Splendor_(game)', 'Wingspan_(board_game)', 'Catan', 'Carcassonne_(board_game)', 'Terraforming_Mars_(board_game)', 'Dobble'];
 
-async function commonsImage(q) {
-  const u = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=1&gsrsearch=${encodeURIComponent(q)}&prop=imageinfo&iiprop=url|mime&iiurlwidth=900`;
+async function pageImage(page) {
+  const u = `https://en.wikipedia.org/w/api.php?action=query&format=json&titles=${page}&prop=pageimages&piprop=thumbnail&pithumbsize=900`;
   const d = await (await fetch(u, { headers: { 'User-Agent': UA } })).json();
-  const p = Object.values(d.query?.pages ?? {})[0];
-  return p?.imageinfo?.[0] ? { title: p.title, url: p.imageinfo[0].thumburl || p.imageinfo[0].url } : null;
+  return Object.values(d.query?.pages ?? {})[0]?.thumbnail?.source;
 }
 
-async function run(model, dataUrl) {
-  const t = Date.now();
-  const r = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: dataUrl } }, { type: 'text', text: PROMPT }] }],
-      max_tokens: 300,
-      temperature: 0.1,
-      chat_template_kwargs: { enable_thinking: false },
-    }),
-  });
-  const j = await r.json();
-  const res = j.result ?? j;
-  const text = res.response ?? res.choices?.[0]?.message?.content ?? JSON.stringify(j.errors ?? j).slice(0, 200);
-  return `${((Date.now() - t) / 1000).toFixed(1)}s ${String(typeof text === 'string' ? text : JSON.stringify(text)).replace(/\s+/g, ' ').slice(0, 160)}`;
-}
-
-for (const q of QUERIES) {
-  const img = await commonsImage(q).catch(() => null);
-  if (!img) { console.log(`\n## ${q}: aucune image`); continue; }
-  const res = await fetch(img.url, { headers: { 'User-Agent': UA } });
+const score = {};
+for (const page of PAGES) {
+  const url = await pageImage(page).catch(() => null);
+  if (!url) { console.log(`\n## ${page}: aucune image`); continue; }
+  const res = await fetch(url, { headers: { 'User-Agent': UA } });
   const mime = res.headers.get('content-type')?.split(';')[0] || 'image/jpeg';
-  const dataUrl = `data:${mime};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
-  console.log(`\n## ${q} -> ${img.title}`);
-  for (const m of MODELS) console.log(`  ${m}: ${await run(m, dataUrl).catch((e) => 'ERR ' + e.message)}`);
+  const image = `data:${mime === 'image/png' ? 'image/png' : 'image/jpeg'};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+  console.log(`\n## ${page} (${url.split('/').pop()})`);
+  for (const model of MODELS) {
+    const t = Date.now();
+    const r = await fetch(URL, { method: 'POST', headers: { Origin: 'https://ludovicfremaut.github.io', 'Content-Type': 'application/json' }, body: JSON.stringify({ image, model }) });
+    const j = await r.json().catch(() => ({}));
+    const g = j.game ?? {};
+    const ok = g.name && page.toLowerCase().replace(/_\(.*/, '').split('_')[0].slice(0, 5) === g.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5).replace(/^(.{0})/, '$1') ;
+    score[model] = (score[model] ?? 0) + (ok ? 1 : 0);
+    console.log(`  ${model}: ${((Date.now() - t) / 1000).toFixed(1)}s ${r.status} ${g.name ?? ''} (${g.confidence ?? '-'}) ${j.error ?? ''} ${j.detail ?? ''} ${g.debug ? 'DEBUG ' + String(g.debug).slice(0, 200) : ''}`);
+  }
 }
-
+console.log('\nScore (approx.) :', score);
