@@ -39,3 +39,4 @@ for (const q of QUERIES) {
   console.log(`\n## ${q} -> ${img.title}`);
   for (const m of MODELS) console.log(`  ${m}: ${await run(m, dataUrl).catch((e) => 'ERR ' + e.message)}`);
 }
+

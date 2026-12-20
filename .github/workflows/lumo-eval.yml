@@ -1,6 +1,8 @@
 name: Évaluation Lumo (photos de boîtes)
 
 on:
+  push:
+    paths: ['scripts/lumo-eval.mjs']
   workflow_dispatch:
     inputs:
       models:
