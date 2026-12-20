@@ -236,7 +236,8 @@ function ManualAdd({ draft, hints, endpoint, onPick, onSave, onPrefill }: { draf
             </span>
           </p>
         )}
-        {unknownCode && !!hints?.suggestions.length && (
+        {!unknownCode && !!hints?.suggestions.length && hints.title && <p><b>{hints.title}</b></p>}
+        {!!hints?.suggestions.length && (unknownCode || hints.title) && (
           <div className="glass suggest-list" style={{ position: 'static' }}>
             {hints.suggestions.map((h) => (
               <button key={h.url ?? h.name} disabled={busy} onClick={() => void pickOnline(h)}>
@@ -384,10 +385,19 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
         toast('Lumo n’a pas reconnu la boîte. Reprenez-la de face, titre bien lisible, ou tapez son nom.');
         return onPrefill({ image: await fileToCover(f) });
       }
-      const hit = searchCatalog(catalog, g.name, 1)[0];
-      if (hit && (g.confidence ?? 0) > 0.6) return onFound({ ...hit, image: hit.image ?? g.image ?? (await fileToCover(f)) });
-      toast(`Lumo pense à « ${g.name} » : vérifiez la fiche`);
-      return onPrefill({ ...g, image: g.image || (await fileToCover(f)) });
+      const { candidates, exact, ...found } = g;
+      if (!exact) {
+        // Pas de certitude : on ne choisit pas à la place de l'utilisateur (base, édition et extension sont différentes).
+        const photo = await fileToCover(f);
+        if (candidates?.length)
+          return onPrefill({ image: photo }, { suggestions: candidates, title: `Lumo hésite (il a lu « ${g.name} »). Choisissez le jeu exact ci-dessous, ou tapez son nom.` });
+        toast(`Lumo pense à « ${g.name} », sans certitude : vérifiez le nom`);
+        return onPrefill({ ...found, image: photo });
+      }
+      const hit = matchCatalogByName(catalog, g.name);
+      if (hit) return onFound({ ...hit, ean: hit.ean ?? g.ean, image: g.image ?? hit.image ?? (await fileToCover(f)) });
+      toast(`« ${g.name} » reconnu : vérifiez la fiche`);
+      return onPrefill({ ...found, image: g.image || (await fileToCover(f)) });
     } catch (e) {
       toast((e as Error).message);
     }
