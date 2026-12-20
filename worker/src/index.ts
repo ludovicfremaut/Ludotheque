@@ -224,28 +224,64 @@ async function identify(req: Request, env: Env, ctx?: ExecutionContext) {
     const second = await identifyWith(env, FALLBACK_VISION_MODEL, image!).catch(() => null);
     if (second?.name) game = { ...second, confidence: Math.min(Number(second.confidence) || 0, 0.5) };
   }
-  return game.name ? withCover(game, env, ctx) : game;
+  return game.name ? resolveExact(game, env, ctx) : game;
 }
 
-/** Remplace la photo prise par l'utilisateur par la vraie jaquette (Philibert, sinon BoardGameGeek). */
-async function withCover(game: Record<string, unknown>, env: Env, ctx?: ExecutionContext) {
+const words = (s: string) => slug(s).split(' ').filter(Boolean);
+/** Mots sans valeur pour distinguer deux produits (rééditions, articles, mentions de langue). */
+const NOISE = new Set(['nouvelle', 'edition', 'vf', 'version', 'francaise', 'fr', 'jeu', 'de', 'base', 'le', 'la', 'les', 'l', 'd', 'du', 'des', 'et', 'the', 'a', 'en']);
+const keyWords = (s: string) => words(s).filter((w) => !NOISE.has(w));
+
+/**
+ * Trouve le produit EXACT en boutique (jeu de base, édition ou extension) à partir de ce que l'IA a lu sur la boîte.
+ * Un produit n'est retenu que si TOUS les mots de son nom figurent sur la boîte ; parmi eux, le nom le plus complet
+ * gagne (« Super Colt Express » l'emporte sur « Colt Express »). Sans certitude, on renvoie les candidats.
+ */
+export function pickExact<T extends { name: string }>(hits: T[], read: string, modelName: string): { exact?: T; candidates: T[] } {
+  const seen = new Set(words(read));
+  const contained = hits.filter((h) => {
+    const w = keyWords(h.name);
+    return w.length > 0 && w.every((x) => seen.has(x));
+  });
+  contained.sort((a, b) => keyWords(b.name).length - keyWords(a.name).length);
+  const best = contained[0];
+  const tie = best && contained[1] && keyWords(contained[1].name).length === keyWords(best.name).length && slug(contained[1].name) !== slug(best.name);
+  // Le nom complet du produit doit aussi couvrir ce que l'IA a reconnu (pas d'extension prise pour la base, ni l'inverse).
+  const coversModel = best && keyWords(modelName).every((x) => keyWords(best.name).includes(x) || !seen.has(x));
+  if (best && !tie && coversModel) return { exact: best, candidates: [] };
+  const want = slug(modelName);
+  const exactName = hits.find((h) => slug(h.name) === want);
+  if (exactName && contained.length <= 1) return { exact: exactName, candidates: [] };
+  return { candidates: hits.slice(0, 6) };
+}
+
+/** Remplace la photo par la jaquette officielle du produit exact (Philibert, sinon BoardGameGeek), ou propose des candidats. */
+async function resolveExact(game: Record<string, unknown>, env: Env, ctx?: ExecutionContext) {
   const name = String(game.name);
-  const hits = await searchGames(name, env, ctx, 5).catch(() => []);
-  const want = slug(name);
-  const hit = hits.find((h) => h.image && (slug(h.name) === want || slug(h.name).startsWith(want) || want.startsWith(slug(h.name))));
-  if (!hit) return game;
+  const title = typeof game.title === 'string' ? game.title : '';
+  const read = [game.text, title, name].filter((x) => typeof x === 'string').join(' ');
+  const queries = [...new Set([name, title].filter((q) => q && q.length > 1))];
+  const lists = await Promise.all(queries.map((q) => searchGames(q, env, ctx, 12).catch(() => [])));
+  const hits = [...new Map(lists.flat().map((h) => [h.url ?? h.name, h])).values()];
+  const { exact, candidates } = pickExact(hits, read, name);
+  const { text: _t, title: _ti, ...rest } = game;
+  if (!exact) {
+    return { ...rest, confidence: Math.min(Number(game.confidence) || 0, 0.5), exact: false, candidates };
+  }
   return {
-    ...game,
-    image: hit.image,
-    ean: game.ean ?? hit.ean,
-    url: hit.url,
-    year: game.year ?? hit.year,
-    minPlayers: game.minPlayers ?? hit.minPlayers,
-    maxPlayers: game.maxPlayers ?? hit.maxPlayers,
-    minDuration: game.minDuration ?? hit.minDuration,
-    maxDuration: game.maxDuration ?? hit.maxDuration,
-    age: game.age ?? hit.age,
-    coverFrom: hit.source,
+    ...rest,
+    name: exact.name,
+    image: exact.image,
+    ean: exact.ean ?? game.ean,
+    url: exact.url,
+    year: exact.year ?? game.year,
+    minPlayers: exact.minPlayers ?? game.minPlayers,
+    maxPlayers: exact.maxPlayers ?? game.maxPlayers,
+    minDuration: exact.minDuration ?? game.minDuration,
+    maxDuration: exact.maxDuration ?? game.maxDuration,
+    age: exact.age ?? game.age,
+    coverFrom: exact.source,
+    exact: true,
   };
 }
 
@@ -259,9 +295,13 @@ async function identifyWith(env: Env, visionModel: string, image: string): Promi
           {
             type: 'text',
             text: `Identifie ce jeu de société à partir de la photo de sa boîte (ou de son matériel).
-Lis d'abord le titre écrit sur la boîte : c'est l'indice le plus fiable, même si la photo est de biais, floue ou mal éclairée.
-Donne le nom tel qu'il est vendu en France. Réponds UNIQUEMENT avec un objet JSON, en français :
-{"name": string, "confidence": nombre entre 0 et 1, "year": entier, "publisher": string, "minPlayers": entier, "maxPlayers": entier,
+La précision est essentielle : un jeu de base, une édition (Super, Duel, Big Box, Junior, Kids, Deluxe, anniversaire…)
+et une extension sont des produits différents. Ne simplifie jamais le titre.
+1. "text" : recopie TOUT le texte lisible sur la boîte, mot pour mot (titre, sous-titre, mentions « extension », « Duel », « Super », éditeur…).
+2. "title" : le titre complet exact tel qu'imprimé, avec ses mots d'édition ou d'extension.
+3. "name" : le nom complet tel qu'il est vendu en France (même précision que "title").
+Réponds UNIQUEMENT avec un objet JSON, en français :
+{"text": string, "title": string, "name": string, "isExpansion": booléen, "confidence": nombre entre 0 et 1, "year": entier, "publisher": string, "minPlayers": entier, "maxPlayers": entier,
 "minDuration": minutes, "maxDuration": minutes, "age": entier, "complexity": nombre de 1 à 5, "categories": [string], "mechanics": [string], "description": "une phrase"}
 Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le jeu, mets confidence à 0.`,
           },

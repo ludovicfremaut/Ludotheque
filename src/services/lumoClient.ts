@@ -25,7 +25,15 @@ export async function askLumo(endpoint: string, messages: ChatMessage[], games: 
   return data.text;
 }
 
-export async function identifyBox(endpoint: string, image: string): Promise<Partial<Game> & { confidence?: number }> {
+export interface IdentifiedBox extends Partial<Game> {
+  confidence?: number;
+  /** true : produit exact trouvé en boutique (nom et jaquette officiels). */
+  exact?: boolean;
+  /** Produits proches quand Lumo n'est pas certain (base, édition, extension). */
+  candidates?: OnlineHit[];
+}
+
+export async function identifyBox(endpoint: string, image: string): Promise<IdentifiedBox> {
   const res = await fetch(`${endpoint.replace(/\/$/, '')}/identify`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -47,6 +55,8 @@ export interface EanHit extends Partial<Game> {
 export interface EanHints {
   publisher?: string;
   suggestions: OnlineHit[];
+  /** Message affiché au-dessus des suggestions (sinon : message « code inconnu »). */
+  title?: string;
 }
 
 export async function lookupEanFull(endpoint: string, code: string): Promise<{ game: EanHit | null } & Partial<EanHints>> {
