@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import catalog from '../data/catalog.json';
-import { classify, draw, exportCsv, fromCatalog, importCsv, isValidEan, parseCsv, parseQuery, seeded, suggest, findByEan } from './index';
+import { classify, draw, exportCsv, fromCatalog, importCsv, isValidEan, parseCsv, parseQuery, seeded, suggest, findByEan, matchCatalogByName, mergeFound } from './index';
 import type { CatalogGame, Game } from './types';
 
 const games: Game[] = (catalog as CatalogGame[]).map((c) => fromCatalog(c));
@@ -70,8 +70,26 @@ describe('Lumo', () => {
 
 describe('EAN', () => {
   it('valide et retrouve un code-barres', () => {
-    expect(isValidEan('3558380045748')).toBe(true);
-    expect(isValidEan('3558380045749')).toBe(false);
-    expect(findByEan(catalog as CatalogGame[], '3558380045748')?.name).toBe('Splendor');
+    expect(isValidEan('3558380020974')).toBe(true);
+    expect(isValidEan('3558380020975')).toBe(false);
+    expect(findByEan(catalog as CatalogGame[], '3558380020974')?.name).toBe('Splendor');
+    // Chaque code du catalogue désigne le bon jeu (vérifié sur les fiches Philibert)
+    expect(findByEan(catalog as CatalogGame[], '3558380045731')?.name).toBe('Dice Forge');
+    expect(findByEan(catalog as CatalogGame[], '3664824002601')?.name).toBe('Kingdomino');
+  });
+});
+
+describe('Ajout par code-barres', () => {
+  it('rapproche un nom de boutique du catalogue', () => {
+    expect(matchCatalogByName(catalog as CatalogGame[], 'SPLENDOR')?.id).toBe('splendor');
+    expect(matchCatalogByName(catalog as CatalogGame[], 'Room 25 - Ultimate')).toBeUndefined();
+  });
+  it('garde les données de la boutique et complète avec l’IA', () => {
+    const g = mergeFound(
+      { name: 'Room 25 - Ultimate', ean: '3760146647572', minPlayers: 1, maxPlayers: 8, publisher: 'Matagot' },
+      { name: 'Room 25', minPlayers: '2', maxPlayers: 6, complexity: 2.04, categories: ['Déduction', 3], description: 'Évadez-vous.', year: 'inconnu' },
+    );
+    expect(g).toMatchObject({ name: 'Room 25 - Ultimate', minPlayers: 1, maxPlayers: 8, publisher: 'Matagot', complexity: 2, categories: ['Déduction'], description: 'Évadez-vous.' });
+    expect(g.year).toBeUndefined();
   });
 });

@@ -37,7 +37,7 @@ jobs:
         run: npm ci && npx tsc --noEmit
       - if: steps.token.outputs.ok == 'true'
         run: npx wrangler deploy
-      - name: Test de fumée (santé, nouveautés Philibert, conversation)
+      - name: Test de fumée (santé, nouveautés Philibert, code-barres, conversation)
         if: steps.token.outputs.ok == 'true'
         env:
           URL: https://ludotheque-lumo.fremaut.workers.dev
@@ -47,6 +47,11 @@ jobs:
           curl -fsS "$URL" | tee /dev/stderr | grep -q '"name":"Lumo"'
           echo; echo "--- /news"
           curl -sS "$URL/news" | head -c 1500; echo
+          echo "--- /ean (Splendor, 3558380020974)"
+          curl -sS "$URL/ean?code=3558380020974" -H "Origin: $ORIGIN" | tee /tmp/ean.json; echo
+          grep -q '"name":"Splendor"' /tmp/ean.json
+          echo "--- /enrich"
+          curl -sS -X POST "$URL/enrich" -H "Origin: $ORIGIN" -H 'Content-Type: application/json' -d '{"name":"Room 25"}'; echo
           echo "--- /chat"
           curl -sS -X POST "$URL/chat" -H "Origin: $ORIGIN" -H 'Content-Type: application/json' \
             -d '{"messages":[{"role":"user","content":"Quelles nouveautés me conseilles-tu d acheter chez Philibert ?"}],"collection":[{"n":"Azul","p":"2-4","d":45,"w":1.8,"c":["Abstrait"]}]}' \

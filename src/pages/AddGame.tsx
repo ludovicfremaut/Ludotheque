@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { findByEan, fromCatalog, importCsv, isDuplicate, isValidEan, searchCatalog, type CatalogGame, type Game } from '../core';
+import { findByEan, fromCatalog, importCsv, isDuplicate, isValidEan, matchCatalogByName, mergeFound, searchCatalog, type CatalogGame, type Game } from '../core';
 import { fileToCover } from '../services/image';
-import { identifyBox, resolveLumoEndpoint } from '../services/lumoClient';
+import { enrichByName, identifyBox, lookupEanOnline, resolveLumoEndpoint } from '../services/lumoClient';
 const scanner = () => import('../services/scanner');
 import { catalog, store, useStore } from '../services/store';
 import { ask, Cover, Segment, toast } from '../ui/components';
@@ -10,11 +10,59 @@ import GameForm, { emptyGame } from '../ui/GameForm';
 
 type Mode = 'saisie' | 'scan' | 'photo' | 'csv';
 
+type Resolved = { kind: 'catalog'; game: CatalogGame } | { kind: 'prefill'; game: Partial<Game>; from?: string } | { kind: 'unknown'; game: Partial<Game> };
+
+/**
+ * Retrouve un jeu à partir de son code-barres :
+ * catalogue intégré (hors ligne) → Lumo (Philibert, puis bases publiques) → base publique directe.
+ * Le nom trouvé est rapproché du catalogue ; sinon Lumo complète la fiche (complexité, catégories…).
+ */
+async function resolveEan(code: string, endpoint: string, onStep: (s: string) => void): Promise<Resolved> {
+  const ean = code.replace(/\D/g, '');
+  const local = findByEan(catalog, ean);
+  if (local) return { kind: 'catalog', game: { ...local, ean } };
+
+  onStep('Recherche chez Philibert et dans les bases de codes-barres…');
+  let found: (Partial<Game> & { name: string; source?: string }) | null = null;
+  if (endpoint) {
+    try {
+      found = await lookupEanOnline(endpoint, ean);
+    } catch {
+      /* Lumo injoignable : on tente la base publique directement */
+    }
+  }
+  if (!found) {
+    const online = await (await scanner()).lookupEan(ean);
+    if (online) found = { name: online.title, publisher: online.brand, image: online.image, source: 'upcitemdb' };
+  }
+  if (!found?.name) return { kind: 'unknown', game: { ean } };
+
+  const shop: Partial<Game> = { ...found, ean };
+  delete (shop as { url?: string }).url;
+  delete (shop as { source?: string }).source;
+  const known = matchCatalogByName(catalog, found.name);
+  if (known) return { kind: 'catalog', game: { ...known, ean, image: known.image ?? found.image } };
+
+  let ai: Record<string, unknown> = {};
+  if (endpoint) {
+    onStep(`« ${found.name} » trouvé, Lumo complète la fiche…`);
+    try {
+      const g = await enrichByName(endpoint, found.name, found.publisher);
+      if ((g.confidence ?? 0) >= 0.5) ai = g as Record<string, unknown>;
+    } catch {
+      /* quota ou réseau : on garde les données de la boutique */
+    }
+  }
+  const from = found.source === 'philibert' ? 'Philibert' : 'une base de codes-barres';
+  return { kind: 'prefill', game: mergeFound(shop, ai), from };
+}
+
 export default function AddGame() {
   const [mode, setMode] = useState<Mode>('saisie');
   const [draft, setDraft] = useState<Game | null>(null);
   const [formKey, setFormKey] = useState(0);
   const games = useStore((s) => s.games);
+  const endpoint = resolveLumoEndpoint(useStore((s) => s.settings.lumoEndpoint));
   const nav = useNavigate();
 
   const prefill = (g: Partial<Game>) => {
@@ -45,9 +93,9 @@ export default function AddGame() {
           { value: 'csv', label: '📄 Import CSV' },
         ]}
       />
-      {mode === 'saisie' && <ManualAdd key={formKey} draft={draft} onPick={(c) => save(fromCatalog(c))} onSave={save} />}
-      {mode === 'scan' && <ScanAdd onFound={(c) => save(fromCatalog(c))} onUnknown={prefill} />}
-      {mode === 'photo' && <PhotoAdd onFound={(c) => save(fromCatalog(c))} onPrefill={prefill} />}
+      {mode === 'saisie' && <ManualAdd key={formKey} draft={draft} endpoint={endpoint} onPick={(c) => save(fromCatalog({ ...c, ean: draft?.ean ?? c.ean }))} onSave={save} onPrefill={prefill} />}
+      {mode === 'scan' && <ScanAdd endpoint={endpoint} onFound={(c) => save(fromCatalog(c))} onPrefill={prefill} />}
+      {mode === 'photo' && <PhotoAdd endpoint={endpoint} onFound={(c) => save(fromCatalog(c))} onPrefill={prefill} />}
       {mode === 'csv' && <CsvAdd />}
     </div>
   );
@@ -80,13 +128,56 @@ function CatalogSearch({ onPick }: { onPick: (c: CatalogGame) => void }) {
   );
 }
 
-function ManualAdd({ draft, onPick, onSave }: { draft: Game | null; onPick: (c: CatalogGame) => void; onSave: (g: Game) => void }) {
+function ManualAdd({ draft, endpoint, onPick, onSave, onPrefill }: { draft: Game | null; endpoint: string; onPick: (c: CatalogGame) => void; onSave: (g: Game) => void; onPrefill: (g: Partial<Game>) => void }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const unknownCode = !!draft?.ean && !draft.name;
+
+  /** Pré-remplit la fiche à partir du nom : catalogue intégré, sinon Lumo (IA gratuite). */
+  const fill = async () => {
+    const n = name.trim();
+    if (!n) return;
+    const known = matchCatalogByName(catalog, n);
+    if (known) return onPrefill({ ...known, id: '', ean: draft?.ean ?? known.ean });
+    if (!endpoint) return onPrefill({ ean: draft?.ean, name: n });
+    setBusy(true);
+    try {
+      const g = await enrichByName(endpoint, n);
+      if ((g.confidence ?? 0) < 0.5) toast('Lumo ne connaît pas ce jeu avec certitude : complétez la fiche');
+      onPrefill({ ...mergeFound({ name: (g.confidence ?? 0) >= 0.5 ? undefined : n, ean: draft?.ean }, (g.confidence ?? 0) >= 0.5 ? (g as Record<string, unknown>) : {}), id: '' });
+    } catch (e) {
+      toast((e as Error).message);
+      onPrefill({ ean: draft?.ean, name: n });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="grid-2" style={{ alignItems: 'start' }}>
       <section className="glass card stack">
+        {unknownCode && (
+          <p>
+            <b>Code {draft!.ean} introuvable.</b> <span className="faint">Tapez le nom du jeu : la fiche se remplit toute seule et le code-barres y sera enregistré.</span>
+          </p>
+        )}
         <h3>⚡ Ajout express</h3>
         <p className="faint">Cherchez dans le catalogue intégré : fiche complète (joueurs, durée, complexité, catégories) en un clic.</p>
         <CatalogSearch onPick={onPick} />
+        <h3>✨ Jeu absent du catalogue ?</h3>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void fill();
+          }}
+        >
+          <input className="input grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom du jeu, ex. Room 25" aria-label="Nom du jeu à pré-remplir" style={{ width: 'auto' }} />
+          <button className="btn primary" type="submit" disabled={busy || !name.trim()}>
+            {busy ? 'Lumo cherche…' : 'Pré-remplir'}
+          </button>
+        </form>
+        <p className="faint">{endpoint ? 'Lumo remplit joueurs, durée, âge, complexité et catégories : vérifiez avant d’enregistrer.' : 'Activez Lumo dans les Réglages pour remplir la fiche automatiquement.'}</p>
       </section>
       <section className="glass card stack">
         <h3>{draft?.name ? `Compléter « ${draft.name} »` : 'Saisie libre'}</h3>
@@ -96,7 +187,7 @@ function ManualAdd({ draft, onPick, onSave }: { draft: Game | null; onPick: (c: 
   );
 }
 
-function ScanAdd({ onFound, onUnknown }: { onFound: (c: CatalogGame) => void; onUnknown: (g: Partial<Game>) => void }) {
+function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState(false);
   const [status, setStatus] = useState('');
@@ -108,16 +199,15 @@ function ScanAdd({ onFound, onUnknown }: { onFound: (c: CatalogGame) => void; on
     setActive(false);
     const ean = code.replace(/\D/g, '');
     setStatus(`Code ${ean} détecté…`);
-    const hit = findByEan(catalog, ean);
-    if (hit) return onFound(hit);
-    setStatus('Recherche en ligne…');
-    const online = await (await scanner()).lookupEan(ean);
-    if (online) {
-      toast('Trouvé en ligne : vérifiez la fiche');
-      return onUnknown({ name: online.title, publisher: online.brand, image: online.image, ean });
+    const r = await resolveEan(ean, endpoint, setStatus);
+    setStatus('');
+    if (r.kind === 'catalog') return onFound(r.game as CatalogGame);
+    if (r.kind === 'prefill') {
+      toast(`Trouvé sur ${r.from} : vérifiez la fiche`);
+      return onPrefill(r.game);
     }
-    toast('Code inconnu : complétez la fiche');
-    onUnknown({ ean });
+    toast('Code introuvable : tapez le nom du jeu');
+    onPrefill(r.game);
   };
 
   useEffect(() => () => stopRef.current?.(), []);
@@ -168,14 +258,13 @@ function ScanAdd({ onFound, onUnknown }: { onFound: (c: CatalogGame) => void; on
             Chercher
           </button>
         </form>
-        <p className="faint">Le code est d’abord cherché dans le catalogue intégré (hors ligne), puis dans une base publique de codes-barres.</p>
+        <p className="faint">Le code est cherché dans le catalogue intégré, puis chez Philibert et dans les bases publiques de codes-barres. S’il reste introuvable, il suffit de taper le nom du jeu.</p>
       </section>
     </div>
   );
 }
 
-function PhotoAdd({ onFound, onPrefill }: { onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>) => void }) {
-  const endpoint = resolveLumoEndpoint(useStore((s) => s.settings.lumoEndpoint));
+function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>) => void }) {
   const [image, setImage] = useState<string>('');
   const [busy, setBusy] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -186,10 +275,11 @@ function PhotoAdd({ onFound, onPrefill }: { onFound: (c: CatalogGame) => void; o
     setBusy('Recherche d’un code-barres sur la photo…');
     const code = await (await scanner()).scanImage(cover);
     if (code) {
-      const hit = findByEan(catalog, code);
+      const r = await resolveEan(code, endpoint, setBusy);
       setBusy('');
-      if (hit) return onFound(hit);
-      return onPrefill({ ean: code, image: await fileToCover(f) });
+      if (r.kind === 'catalog') return onFound(r.game as CatalogGame);
+      if (r.kind === 'prefill') toast(`Trouvé sur ${r.from} : vérifiez la fiche`);
+      return onPrefill({ ...r.game, image: r.game.image ?? (await fileToCover(f)) });
     }
     if (endpoint) {
       setBusy('Lumo observe la boîte…');
