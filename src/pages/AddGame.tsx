@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { findByEan, fromCatalog, importCsv, isDuplicate, isValidEan, matchCatalogByName, mergeFound, searchCatalog, type CatalogGame, type Game } from '../core';
 import { fileToCover } from '../services/image';
-import { enrichByName, identifyBox, lookupEanOnline, resolveLumoEndpoint } from '../services/lumoClient';
+import { enrichByName, identifyBox, lookupEanFull, lookupEanOnline, resolveLumoEndpoint, searchOnline, type EanHints, type OnlineHit } from '../services/lumoClient';
 const scanner = () => import('../services/scanner');
 import { catalog, store, useStore } from '../services/store';
 import { ask, Cover, Segment, toast } from '../ui/components';
@@ -10,7 +10,7 @@ import GameForm, { emptyGame } from '../ui/GameForm';
 
 type Mode = 'saisie' | 'scan' | 'photo' | 'csv';
 
-type Resolved = { kind: 'catalog'; game: CatalogGame } | { kind: 'prefill'; game: Partial<Game>; from?: string } | { kind: 'unknown'; game: Partial<Game> };
+type Resolved = { kind: 'catalog'; game: CatalogGame } | { kind: 'prefill'; game: Partial<Game>; from?: string } | { kind: 'unknown'; game: Partial<Game>; hints?: EanHints };
 
 /**
  * Retrouve un jeu à partir de son code-barres :
@@ -24,9 +24,12 @@ async function resolveEan(code: string, endpoint: string, onStep: (s: string) =>
 
   onStep('Recherche chez Philibert et dans les bases de codes-barres…');
   let found: (Partial<Game> & { name: string; source?: string }) | null = null;
+  let hints: EanHints | undefined;
   if (endpoint) {
     try {
-      found = await lookupEanOnline(endpoint, ean);
+      const r = await lookupEanFull(endpoint, ean);
+      found = r.game;
+      if (r.suggestions?.length) hints = { publisher: r.publisher, suggestions: r.suggestions };
     } catch {
       /* Lumo injoignable : on tente la base publique directement */
     }
@@ -35,7 +38,7 @@ async function resolveEan(code: string, endpoint: string, onStep: (s: string) =>
     const online = await (await scanner()).lookupEan(ean);
     if (online) found = { name: online.title, publisher: online.brand, image: online.image, source: 'upcitemdb' };
   }
-  if (!found?.name) return { kind: 'unknown', game: { ean } };
+  if (!found?.name) return { kind: 'unknown', game: { ean }, hints };
 
   const shop: Partial<Game> = { ...found, ean };
   delete (shop as { url?: string }).url;
@@ -61,11 +64,13 @@ export default function AddGame() {
   const [mode, setMode] = useState<Mode>('saisie');
   const [draft, setDraft] = useState<Game | null>(null);
   const [formKey, setFormKey] = useState(0);
+  const [hints, setHints] = useState<EanHints | undefined>();
   const games = useStore((s) => s.games);
   const endpoint = resolveLumoEndpoint(useStore((s) => s.settings.lumoEndpoint));
   const nav = useNavigate();
 
-  const prefill = (g: Partial<Game>) => {
+  const prefill = (g: Partial<Game>, h?: EanHints) => {
+    setHints(h);
     setDraft(emptyGame(g));
     setFormKey((k) => k + 1);
     setMode('saisie');
@@ -93,7 +98,7 @@ export default function AddGame() {
           { value: 'csv', label: '📄 Import CSV' },
         ]}
       />
-      {mode === 'saisie' && <ManualAdd key={formKey} draft={draft} endpoint={endpoint} onPick={(c) => save(fromCatalog({ ...c, ean: draft?.ean ?? c.ean }))} onSave={save} onPrefill={prefill} />}
+      {mode === 'saisie' && <ManualAdd key={formKey} draft={draft} hints={hints} endpoint={endpoint} onPick={(c) => save(fromCatalog({ ...c, ean: draft?.ean ?? c.ean }))} onSave={save} onPrefill={prefill} />}
       {mode === 'scan' && <ScanAdd endpoint={endpoint} onFound={(c) => save(fromCatalog(c))} onPrefill={prefill} />}
       {mode === 'photo' && <PhotoAdd endpoint={endpoint} onFound={(c) => save(fromCatalog(c))} onPrefill={prefill} />}
       {mode === 'csv' && <CsvAdd />}
@@ -101,13 +106,50 @@ export default function AddGame() {
   );
 }
 
-function CatalogSearch({ onPick }: { onPick: (c: CatalogGame) => void }) {
+/** Fiche complète d'un jeu choisi dans la recherche en ligne : catalogue, sinon boutique + IA. */
+async function resolveOnline(hit: OnlineHit, endpoint: string, keepEan?: string): Promise<Resolved> {
+  const known = matchCatalogByName(catalog, hit.name);
+  if (known) return { kind: 'catalog', game: { ...known, ean: keepEan ?? hit.ean ?? known.ean, image: known.image ?? hit.image } };
+  const shop: Partial<Game> = { ...hit, ean: keepEan ?? hit.ean };
+  delete (shop as { url?: string }).url;
+  delete (shop as { source?: string }).source;
+  const [sheet, ai] = await Promise.all([
+    hit.ean ? lookupEanOnline(endpoint, hit.ean).catch(() => null) : Promise.resolve(null),
+    enrichByName(endpoint, hit.name, hit.publisher).catch(() => ({}) as Record<string, unknown>),
+  ]);
+  if (sheet?.publisher) shop.publisher = sheet.publisher;
+  const sure = ((ai as { confidence?: number }).confidence ?? 0) >= 0.5;
+  return { kind: 'prefill', game: mergeFound(shop, sure ? (ai as Record<string, unknown>) : {}), from: hit.source === 'bgg' ? 'BoardGameGeek' : 'Philibert' };
+}
+
+function CatalogSearch({ onPick, endpoint, onOnline }: { onPick: (c: CatalogGame) => void; endpoint: string; onOnline: (h: OnlineHit) => void }) {
   const [q, setQ] = useState('');
+  const [online, setOnline] = useState<OnlineHit[]>([]);
+  const [searching, setSearching] = useState(false);
   const results = searchCatalog(catalog, q, 6);
+
+  // Recherche en ligne (Philibert, puis BoardGameGeek) dès 2 lettres, après une courte pause de frappe.
+  useEffect(() => {
+    const term = q.trim();
+    setOnline([]);
+    if (!endpoint || term.length < 2) return setSearching(false);
+    const ctrl = new AbortController();
+    setSearching(true);
+    const t = setTimeout(() => {
+      searchOnline(endpoint, term, ctrl.signal)
+        .then((items) => setOnline(items.filter((h) => !results.some((r) => matchCatalogByName([r], h.name)))))
+        .catch(() => setOnline([]))
+        .finally(() => !ctrl.signal.aborted && setSearching(false));
+    }, 350);
+    return () => (clearTimeout(t), ctrl.abort());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, endpoint]);
+
+  const showList = results.length > 0 || online.length > 0 || (searching && q.trim().length >= 2);
   return (
     <div className="search" style={{ position: 'relative' }}>
-      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tapez un nom : Azul, Dixit, Wingspan…" aria-label="Rechercher dans le catalogue" />
-      {results.length > 0 && (
+      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tapez un nom : Colt Express, Dixit, Skyjo…" aria-label="Rechercher un jeu" />
+      {showList && (
         <div className="glass suggest-list">
           {results.map((r) => (
             <button key={r.id} onClick={() => (onPick(r), setQ(''))}>
@@ -122,16 +164,46 @@ function CatalogSearch({ onPick }: { onPick: (c: CatalogGame) => void }) {
               <span className="tag teal">Ajouter</span>
             </button>
           ))}
+          {online.map((h) => (
+            <button key={h.url ?? h.name} onClick={() => (onOnline(h), setQ(''))}>
+              <span className="row" style={{ flexWrap: 'nowrap' }}>
+                <span style={{ width: 36, flex: 'none' }}>
+                  <Cover game={{ ...h, id: h.url ?? h.name } as Game} />
+                </span>
+                <span>
+                  <b>{h.name}</b>{' '}
+                  <span className="faint">
+                    {h.minPlayers ? `${h.minPlayers}–${h.maxPlayers} j. · ` : ''}
+                    {h.source === 'bgg' ? 'BoardGameGeek' : 'Philibert'}
+                  </span>
+                </span>
+              </span>
+              <span className="tag">Choisir</span>
+            </button>
+          ))}
+          {searching && <p className="faint" style={{ padding: '8px 12px' }}>Recherche chez Philibert…</p>}
         </div>
       )}
     </div>
   );
 }
 
-function ManualAdd({ draft, endpoint, onPick, onSave, onPrefill }: { draft: Game | null; endpoint: string; onPick: (c: CatalogGame) => void; onSave: (g: Game) => void; onPrefill: (g: Partial<Game>) => void }) {
+function ManualAdd({ draft, hints, endpoint, onPick, onSave, onPrefill }: { draft: Game | null; hints?: EanHints; endpoint: string; onPick: (c: CatalogGame) => void; onSave: (g: Game) => void; onPrefill: (g: Partial<Game>) => void }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const unknownCode = !!draft?.ean && !draft.name;
+
+  const pickOnline = async (h: OnlineHit) => {
+    setBusy(true);
+    toast(`« ${h.name} » : préparation de la fiche…`);
+    try {
+      const r = await resolveOnline(h, endpoint, draft?.ean || undefined);
+      if (r.kind === 'catalog') return onPick(r.game as CatalogGame);
+      onPrefill({ ...r.game, id: '' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   /** Pré-remplit la fiche à partir du nom : catalogue intégré, sinon Lumo (IA gratuite). */
   const fill = async () => {
@@ -158,12 +230,31 @@ function ManualAdd({ draft, endpoint, onPick, onSave, onPrefill }: { draft: Game
       <section className="glass card stack">
         {unknownCode && (
           <p>
-            <b>Code {draft!.ean} introuvable.</b> <span className="faint">Tapez le nom du jeu : la fiche se remplit toute seule et le code-barres y sera enregistré.</span>
+            <b>Code {draft!.ean} inconnu des boutiques.</b>{' '}
+            <span className="faint">
+              {hints?.publisher ? `C’est un code de l’éditeur ${hints.publisher} : choisissez votre jeu ci-dessous, ou tapez son nom.` : 'Tapez le nom du jeu : la fiche se remplit toute seule.'} Le code-barres sera enregistré sur la fiche.
+            </span>
           </p>
         )}
+        {unknownCode && !!hints?.suggestions.length && (
+          <div className="glass suggest-list" style={{ position: 'static' }}>
+            {hints.suggestions.map((h) => (
+              <button key={h.url ?? h.name} disabled={busy} onClick={() => void pickOnline(h)}>
+                <span className="row" style={{ flexWrap: 'nowrap' }}>
+                  <span style={{ width: 36, flex: 'none' }}>
+                    <Cover game={{ ...h, id: h.url ?? h.name } as Game} />
+                  </span>
+                  <b>{h.name}</b>
+                </span>
+                <span className="tag teal">C’est celui-ci</span>
+              </button>
+            ))}
+          </div>
+        )}
         <h3>⚡ Ajout express</h3>
-        <p className="faint">Cherchez dans le catalogue intégré : fiche complète (joueurs, durée, complexité, catégories) en un clic.</p>
-        <CatalogSearch onPick={onPick} />
+        <p className="faint">Tapez un nom : je cherche dans le catalogue intégré, chez Philibert et sur BoardGameGeek, puis la fiche se remplit toute seule.</p>
+        <CatalogSearch onPick={onPick} endpoint={endpoint} onOnline={(h) => void pickOnline(h)} />
+        {busy && <p className="faint">Lumo prépare la fiche…</p>}
         <h3>✨ Jeu absent du catalogue ?</h3>
         <form
           className="row"
@@ -187,7 +278,7 @@ function ManualAdd({ draft, endpoint, onPick, onSave, onPrefill }: { draft: Game
   );
 }
 
-function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>) => void }) {
+function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>, h?: EanHints) => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState(false);
   const [status, setStatus] = useState('');
@@ -206,8 +297,8 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
       toast(`Trouvé sur ${r.from} : vérifiez la fiche`);
       return onPrefill(r.game);
     }
-    toast('Code introuvable : tapez le nom du jeu');
-    onPrefill(r.game);
+    toast(r.hints?.publisher ? `Code de l’éditeur ${r.hints.publisher} : choisissez votre jeu` : 'Code introuvable : tapez le nom du jeu');
+    onPrefill(r.game, r.hints);
   };
 
   useEffect(() => () => stopRef.current?.(), []);
@@ -264,7 +355,7 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
   );
 }
 
-function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>) => void }) {
+function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>, h?: EanHints) => void }) {
   const [image, setImage] = useState<string>('');
   const [busy, setBusy] = useState('');
   const input = useRef<HTMLInputElement>(null);
@@ -279,7 +370,7 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
       setBusy('');
       if (r.kind === 'catalog') return onFound(r.game as CatalogGame);
       if (r.kind === 'prefill') toast(`Trouvé sur ${r.from} : vérifiez la fiche`);
-      return onPrefill({ ...r.game, image: r.game.image ?? (await fileToCover(f)) });
+      return onPrefill({ ...r.game, image: r.game.image ?? (await fileToCover(f)) }, r.kind === 'unknown' ? r.hints : undefined);
     }
     if (!endpoint) {
       setBusy('');

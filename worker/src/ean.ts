@@ -74,22 +74,10 @@ export function philibertResults(html: string): { url: string; ean?: string }[] 
 
 const int = (s?: string) => (s ? parseInt(s, 10) : undefined);
 
-/** Lit une fiche produit Philibert : nom, jaquette, éditeur, joueurs, durée, âge, EAN. */
-export function parsePhilibertProduct(html: string, url: string): Omit<EanGame, 'source'> & { gtin?: string } {
-  const name = decode(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '');
-  const image = /property="og:image"\s+content="([^"]+)"/.exec(html)?.[1] ?? /content="([^"]+)"\s+property="og:image"/.exec(html)?.[1];
-  const gtin = /"gtin(?:13)?"\s*:\s*"(\d{8,14})"/.exec(html)?.[1];
-  const feature = (label: string) => {
-    const re = new RegExp(`product-features__name[^>]*>\\s*${label}\\s*<\\/[^>]+>([\\s\\S]{0,400}?)<\\/(?:li|div|dd|tr)>`, 'i');
-    const m = re.exec(html);
-    return m ? decode(m[1]) : undefined;
-  };
-  const top = [...html.matchAll(/product-top-features__item-label[^>]*>([^<]+)/g)].map((m) => decode(m[1]));
-  const game: Omit<EanGame, 'source'> & { gtin?: string } = { ean: gtin ?? '', name, url, gtin };
-  if (image) game.image = image;
-  const publisher = feature('[ÉE]diteur');
-  if (publisher) game.publisher = publisher;
-  for (const t of top) {
+/** Caractéristiques Philibert : « 2 à 4 joueurs », « à partir de 10 ans », « 30mn à 1h »… */
+export function parseFeatures(labels: string[]): Partial<Omit<EanGame, "source">> {
+  const game: Partial<Omit<EanGame, "source">> = {};
+  for (const t of labels) {
     let m: RegExpExecArray | null;
     if (/joueur/i.test(t)) {
       if ((m = /(\d+)\s*(?:à|-)\s*(\d+)/.exec(t))) [game.minPlayers, game.maxPlayers] = [int(m[1]), int(m[2])];
@@ -105,6 +93,25 @@ export function parsePhilibertProduct(html: string, url: string): Omit<EanGame, 
       else if (mins.length) game.minDuration = game.maxDuration = mins[0];
     }
   }
+  return game;
+}
+
+/** Lit une fiche produit Philibert : nom, jaquette, éditeur, joueurs, durée, âge, EAN. */
+export function parsePhilibertProduct(html: string, url: string): Omit<EanGame, 'source'> & { gtin?: string } {
+  const name = decode(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '');
+  const image = /property="og:image"\s+content="([^"]+)"/.exec(html)?.[1] ?? /content="([^"]+)"\s+property="og:image"/.exec(html)?.[1];
+  const gtin = /"gtin(?:13)?"\s*:\s*"(\d{8,14})"/.exec(html)?.[1];
+  const feature = (label: string) => {
+    const re = new RegExp(`product-features__name[^>]*>\\s*${label}\\s*<\\/[^>]+>([\\s\\S]{0,400}?)<\\/(?:li|div|dd|tr)>`, 'i');
+    const m = re.exec(html);
+    return m ? decode(m[1]) : undefined;
+  };
+  const top = [...html.matchAll(/product-top-features__item-label[^>]*>([^<]+)/g)].map((m) => decode(m[1]));
+  const game: Omit<EanGame, 'source'> & { gtin?: string } = { ean: gtin ?? '', name, url, gtin };
+  if (image) game.image = image;
+  const publisher = feature('[ÉE]diteur');
+  if (publisher) game.publisher = publisher;
+  Object.assign(game, parseFeatures(top));
   return game;
 }
 
@@ -182,4 +189,52 @@ export async function lookupEan(raw: string, ctx?: ExecutionContext): Promise<Ea
   if (ctx) ctx.waitUntil(put);
   else await put;
   return game;
+}
+
+/* ------------------------------------------------ code inconnu : piste éditeur */
+
+/** Nombre de chiffres communs en tête de deux codes. */
+const commonPrefix = (a: string, b: string) => {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i;
+};
+
+export interface EanHints {
+  publisher?: string;
+  suggestions: SearchHitLite[];
+}
+export interface SearchHitLite {
+  name: string;
+  url?: string;
+  ean?: string;
+  image?: string;
+}
+
+/**
+ * Quand aucun site ne connaît le code : son préfixe GS1 (7 à 9 premiers chiffres) identifie l'éditeur.
+ * On retrouve l'éditeur via les fiches Philibert au préfixe identique, puis on propose ses jeux,
+ * les plus proches du code d'abord (numéros attribués à la suite pour des sorties voisines).
+ */
+export async function eanHints(raw: string, search: (q: string) => Promise<SearchHitLite[]>): Promise<EanHints> {
+  const code = digitsOf(raw);
+  const res = await get(`${PHILIBERT}/fr/recherche?search_query=${code}`);
+  if (!res) return { suggestions: [] };
+  const near = philibertResults(await res.text())
+    .filter((r) => r.ean && commonPrefix(r.ean, code) >= 7)
+    .sort((a, b) => commonPrefix(b.ean!, code) - commonPrefix(a.ean!, code));
+  const brandSlug = near[0] && /\/fr\/([^/]+)\//.exec(near[0].url)?.[1];
+  if (!brandSlug) return { suggestions: [] };
+  // Nom lisible de l'éditeur : celui affiché sur une fiche, sinon le segment d'adresse.
+  let publisher = brandSlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+  const page = await get(near[0].url);
+  if (page) publisher = parsePhilibertProduct(await page.text(), near[0].url).publisher ?? publisher;
+  const all = await search(publisher);
+  const prefix = code.slice(0, 7);
+  const dist = (h: SearchHitLite) => (h.ean?.startsWith(prefix) ? Math.abs(Number(h.ean) - Number(code)) : Number.MAX_SAFE_INTEGER);
+  const ext = (h: SearchHitLite) => (/extension|expansion|pack|booster|promo|bandits?\b|tapis|playmat/i.test(h.name) ? 1 : 0);
+  const mine = all.filter((h) => h.url?.includes(`/fr/${brandSlug}/`));
+  // Jeux de base d'abord, chacun trié par proximité du code.
+  const suggestions = (mine.length ? mine : all).sort((a, b) => ext(a) - ext(b) || dist(a) - dist(b)).slice(0, 20);
+  return { publisher, suggestions };
 }

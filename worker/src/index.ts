@@ -7,14 +7,18 @@
  *  POST /chat      { messages, collection }  → { text }
  *  POST /identify  { image (dataURL) }       → { game }
  *  GET  /ean?code=  → { game | null }      jeu trouvé par code-barres (Philibert, UPCitemdb, Open Products Facts)
+ *  GET  /search?q= → { items }          jeux par nom (Philibert, repli BoardGameGeek)
  *  POST /enrich    { name, publisher? }     → { game }  fiche pré-remplie par l'IA à partir du nom
  */
 
-import { lookupEan } from './ean';
+import { eanHints, lookupEan } from './ean';
+import { searchGames } from './search';
 
 interface Env {
   AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
   ALLOWED_ORIGINS: string;
+  /** Jeton facultatif de l'API XML BoardGameGeek (gratuit, sur inscription). */
+  BGG_TOKEN?: string;
 }
 
 /** Gemma 4 : disponible sur l'offre gratuite, multimodal (texte + image). */
@@ -260,9 +264,18 @@ export default {
     try {
       if (req.method === 'GET') {
         if (path.endsWith('/news')) return json({ items: await philibertNews(ctx) }, headers);
+        if (path.endsWith('/search')) {
+          if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
+          return json({ items: await searchGames(new URL(req.url).searchParams.get('q') ?? '', env, ctx) }, headers);
+        }
         if (path.endsWith('/ean')) {
           if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
-          return json({ game: await lookupEan(new URL(req.url).searchParams.get('code') ?? '', ctx) }, headers);
+          const code = new URL(req.url).searchParams.get('code') ?? '';
+          const game = await lookupEan(code, ctx);
+          if (game) return json({ game }, headers);
+          // Code inconnu partout : on propose les jeux de l'éditeur identifié par le préfixe du code.
+          const hints = await eanHints(code, (q) => searchGames(q, env, ctx, 40, false)).catch(() => ({ suggestions: [] }));
+          return json({ game: null, ...hints }, headers);
         }
         return json({ ok: true, name: 'Lumo', model: MODEL }, headers);
       }
