@@ -35,3 +35,30 @@ export async function identifyBox(endpoint: string, image: string): Promise<Part
   if (!res.ok) throw new Error(data.error ?? 'Identification impossible');
   return data.game;
 }
+
+/** Jeu trouvé par code-barres via Lumo (boutiques françaises et bases publiques, sans clé). */
+export interface EanHit extends Partial<Game> {
+  name: string;
+  url?: string;
+  source?: string;
+}
+
+export async function lookupEanOnline(endpoint: string, code: string): Promise<EanHit | null> {
+  const res = await fetch(`${endpoint.replace(/\/$/, '')}/ean?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(20000) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? 'Recherche du code-barres impossible');
+  return data.game ?? null;
+}
+
+/** Fiche pré-remplie par l'IA à partir du nom du jeu. */
+export async function enrichByName(endpoint: string, name: string, publisher?: string): Promise<Partial<Game> & { confidence?: number }> {
+  const res = await fetch(`${endpoint.replace(/\/$/, '')}/enrich`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, publisher }),
+    signal: AbortSignal.timeout(30000),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? 'Pré-remplissage impossible');
+  return data.game;
+}

@@ -8,7 +8,7 @@ Conçu par [letempsdunsite](https://letempsdunsite.fr).
 
 | | |
 |---|---|
-| ➕ **Ajout de jeux** | Saisie libre, ajout express depuis un catalogue intégré (65 jeux), **scan du code-barres** (caméra, EAN-13), **photo de la boîte** (lecture du code-barres sur la photo, sinon reconnaissance IA), **import CSV** Myludo / BoardGameGeek / tableur |
+| ➕ **Ajout de jeux** | Saisie libre, ajout express depuis un catalogue intégré (65 jeux), **scan du code-barres** (caméra ou saisie du code EAN : catalogue intégré, puis Philibert et bases publiques via Lumo, et pré-remplissage par le nom si le code reste introuvable), **photo de la boîte** (lecture du code-barres sur la photo, sinon reconnaissance IA), **import CSV** Myludo / BoardGameGeek / tableur |
 | 🗂 **Classement automatique** | Chaque jeu est rangé tout seul par type (coopératif, ambiance, stratégie, familial, duel, solo, enquête…), par durée (express → long) et par complexité (léger, initié, expert). Vue « étagères auto » |
 | 🎲 **Tirage au sort** | Machine à sous animée avec 4 modes (équitable, les oubliés, coups de cœur, chaos), « qui est là ? », veto, tournoi de jeux en duels, désignation du premier joueur, jeu du jour |
 | ✨ **Ce soir on joue** | Suggestions selon joueurs, temps, âge du plus jeune, complexité, envie, avec un score de correspondance et ses raisons |

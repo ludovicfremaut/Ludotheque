@@ -6,7 +6,11 @@
  *  GET  /news      → { items }            nouveautés lues sur Philibert (cache 6 h)
  *  POST /chat      { messages, collection }  → { text }
  *  POST /identify  { image (dataURL) }       → { game }
+ *  GET  /ean?code=  → { game | null }      jeu trouvé par code-barres (Philibert, UPCitemdb, Open Products Facts)
+ *  POST /enrich    { name, publisher? }     → { game }  fiche pré-remplie par l'IA à partir du nom
  */
+
+import { lookupEan } from './ean';
 
 interface Env {
   AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
@@ -178,6 +182,33 @@ async function chat(req: Request, env: Env, ctx: ExecutionContext) {
 /** Modèles de vision gratuits comparables (le paramètre `model` sert aux tests). */
 const VISION_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/thinkingmachines/inkling-2-small'];
 
+const FICHE = `{"name": string, "confidence": nombre entre 0 et 1, "year": entier, "publisher": string, "minPlayers": entier, "maxPlayers": entier,
+"minDuration": minutes, "maxDuration": minutes, "age": entier, "complexity": nombre de 1 à 5, "categories": [string], "mechanics": [string], "description": "une phrase"}`;
+
+/** Complète la fiche d'un jeu connu par son nom (après un scan ou une saisie). */
+async function enrich(req: Request, env: Env) {
+  const { name, publisher } = (await req.json()) as { name?: string; publisher?: string };
+  const n = String(name ?? '').trim().slice(0, 120);
+  if (n.length < 2) return null;
+  const out = await env.AI.run(MODEL, {
+    messages: [
+      {
+        role: 'user',
+        content: `Jeu de société : « ${n} »${publisher ? ` (éditeur : ${String(publisher).slice(0, 60)})` : ''}.
+Donne sa fiche. Réponds UNIQUEMENT avec un objet JSON, en français :
+${FICHE}
+"name" est le nom du jeu tel qu'il est vendu en France. Omets les champs que tu ne connais pas avec certitude.
+Si tu ne connais pas ce jeu, mets confidence à 0 et n'invente rien.`,
+      },
+    ],
+    max_tokens: 800,
+    temperature: 0.1,
+    chat_template_kwargs: { enable_thinking: false },
+  });
+  const game = parseJsonLoose(textOf(out));
+  return typeof game.name === 'string' ? game : { name: n, confidence: 0 };
+}
+
 async function identify(req: Request, env: Env) {
   const { image, model } = (await req.json()) as { image?: string; model?: string };
   const visionModel = model && VISION_MODELS.includes(model) ? model : VISION_MODEL;
@@ -190,7 +221,9 @@ async function identify(req: Request, env: Env) {
           { type: 'image_url', image_url: { url: image } },
           {
             type: 'text',
-            text: `Identifie ce jeu de société à partir de la photo de sa boîte. Réponds UNIQUEMENT avec un objet JSON, en français :
+            text: `Identifie ce jeu de société à partir de la photo de sa boîte (ou de son matériel).
+Lis d'abord le titre écrit sur la boîte : c'est l'indice le plus fiable, même si la photo est de biais, floue ou mal éclairée.
+Donne le nom tel qu'il est vendu en France. Réponds UNIQUEMENT avec un objet JSON, en français :
 {"name": string, "confidence": nombre entre 0 et 1, "year": entier, "publisher": string, "minPlayers": entier, "maxPlayers": entier,
 "minDuration": minutes, "maxDuration": minutes, "age": entier, "complexity": nombre de 1 à 5, "categories": [string], "mechanics": [string], "description": "une phrase"}
 Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le jeu, mets confidence à 0.`,
@@ -200,7 +233,7 @@ Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le
     ],
     max_tokens: 1000,
     temperature: 0.1,
-    chat_template_kwargs: { enable_thinking: false },
+    ...(visionModel.includes('gemma') ? { chat_template_kwargs: { enable_thinking: false } } : {}),
   });
   const game = parseJsonLoose(textOf(out));
   if (typeof game.name === 'string' && game.name) return game;
@@ -217,6 +250,10 @@ export default {
     try {
       if (req.method === 'GET') {
         if (path.endsWith('/news')) return json({ items: await philibertNews(ctx) }, headers);
+        if (path.endsWith('/ean')) {
+          if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
+          return json({ game: await lookupEan(new URL(req.url).searchParams.get('code') ?? '', ctx) }, headers);
+        }
         return json({ ok: true, name: 'Lumo', model: MODEL }, headers);
       }
       if (req.method !== 'POST') return json({ error: 'Méthode non prise en charge' }, headers, 405);
@@ -224,6 +261,10 @@ export default {
       if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
 
       if (path.endsWith('/chat')) return json(await chat(req, env, ctx), headers);
+      if (path.endsWith('/enrich')) {
+        const game = await enrich(req, env);
+        return game ? json({ game }, headers) : json({ error: 'Nom manquant' }, headers, 400);
+      }
       if (path.endsWith('/identify')) {
         const game = await identify(req, env);
         return game ? json({ game }, headers) : json({ error: 'Image invalide' }, headers, 400);
