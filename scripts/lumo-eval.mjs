@@ -1,6 +1,6 @@
 // Évalue la reconnaissance photo de Lumo sur de vraies boîtes (visuels Philibert), via le Worker déployé.
 // Lancé par .github/workflows/lumo-eval.yml.
-const WORKER = 'https://ludotheque-lumo.fremaut.workers.dev/identify';
+const WORKER = `${process.env.LUMO_URL || 'https://ludotheque-lumo.fremaut.workers.dev'}/identify`;
 const UA = 'Mozilla/5.0 (compatible; LudothequeLumoCI/1.0)';
 const MODELS = (process.env.MODELS || 'default').split(',');
 const GAMES = ['Azul', 'Dixit', 'Les Aventuriers du Rail Europe', 'Pandemic', 'Splendor', '7 Wonders', 'Codenames', 'Skyjo', 'Catan', 'Wingspan', 'Ark Nova', 'Cascadia'];
@@ -26,7 +26,7 @@ for (const name of GAMES) {
     const g = j.game ?? {};
     const good = !!g.name && (norm(g.name).includes(norm(name).slice(0, 6)) || norm(name).includes(norm(g.name).slice(0, 6)));
     total++; if (good) ok++;
-    console.log(`  ${good ? 'OK ' : 'KO '} ${model}: ${((Date.now() - t) / 1000).toFixed(1)}s ${r.status} « ${g.name ?? ''} » (${g.confidence ?? '-'}) ${j.error ?? ''} ${j.detail ?? ''}`);
+    console.log(`  ${good ? 'OK ' : 'KO '} ${model}: ${((Date.now() - t) / 1000).toFixed(1)}s ${r.status} « ${g.name ?? ''} » (${g.confidence ?? '-'}) jaquette=${g.coverFrom ?? 'non'} ${g.image ? String(g.image).slice(0, 90) : ''} ${j.error ?? ''} ${j.detail ?? ''}`);
   }
 }
 console.log(`\nRésultat : ${ok}/${total} reconnus`);

@@ -20,8 +20,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # Le code de la branche est déployé sur un Worker d'essai séparé : la production n'est jamais touchée.
+      - name: Déploiement du Worker d'essai
+        working-directory: worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: c6ae1a59025401f3c8772938fa2a5b0e
+        run: npm ci && npx wrangler deploy --name ludotheque-lumo-preview && sleep 5
       - run: node scripts/lumo-eval.mjs
         env:
+          LUMO_URL: https://ludotheque-lumo-preview.fremaut.workers.dev
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: c6ae1a59025401f3c8772938fa2a5b0e
           MODELS: ${{ inputs.models }}

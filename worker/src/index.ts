@@ -12,7 +12,7 @@
  */
 
 import { eanHints, lookupEan } from './ean';
-import { searchGames } from './search';
+import { searchGames, slug } from './search';
 
 interface Env {
   AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
@@ -214,16 +214,39 @@ Si tu ne connais pas ce jeu, mets confidence à 0 et n'invente rien.`,
   return typeof game.name === 'string' ? game : { name: n, confidence: 0 };
 }
 
-async function identify(req: Request, env: Env) {
+async function identify(req: Request, env: Env, ctx?: ExecutionContext) {
   const { image, model } = (await req.json()) as { image?: string; model?: string };
   if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 6_000_000) return null;
   if (model && VISION_MODELS.includes(model)) return identifyWith(env, model, image!);
-  const first = await identifyWith(env, VISION_MODEL, image!);
-  if (first.name) return first;
-  // Second avis : un autre modèle gratuit. Moins fiable, donc confiance plafonnée (fiche à vérifier).
-  const second = await identifyWith(env, FALLBACK_VISION_MODEL, image!).catch(() => null);
-  if (second?.name) return { ...second, confidence: Math.min(Number(second.confidence) || 0, 0.5) };
-  return first;
+  let game = await identifyWith(env, VISION_MODEL, image!);
+  if (!game.name) {
+    // Second avis : un autre modèle gratuit. Moins fiable, donc confiance plafonnée (fiche à vérifier).
+    const second = await identifyWith(env, FALLBACK_VISION_MODEL, image!).catch(() => null);
+    if (second?.name) game = { ...second, confidence: Math.min(Number(second.confidence) || 0, 0.5) };
+  }
+  return game.name ? withCover(game, env, ctx) : game;
+}
+
+/** Remplace la photo prise par l'utilisateur par la vraie jaquette (Philibert, sinon BoardGameGeek). */
+async function withCover(game: Record<string, unknown>, env: Env, ctx?: ExecutionContext) {
+  const name = String(game.name);
+  const hits = await searchGames(name, env, ctx, 5).catch(() => []);
+  const want = slug(name);
+  const hit = hits.find((h) => h.image && (slug(h.name) === want || slug(h.name).startsWith(want) || want.startsWith(slug(h.name))));
+  if (!hit) return game;
+  return {
+    ...game,
+    image: hit.image,
+    ean: game.ean ?? hit.ean,
+    url: hit.url,
+    year: game.year ?? hit.year,
+    minPlayers: game.minPlayers ?? hit.minPlayers,
+    maxPlayers: game.maxPlayers ?? hit.maxPlayers,
+    minDuration: game.minDuration ?? hit.minDuration,
+    maxDuration: game.maxDuration ?? hit.maxDuration,
+    age: game.age ?? hit.age,
+    coverFrom: hit.source,
+  };
 }
 
 async function identifyWith(env: Env, visionModel: string, image: string): Promise<Record<string, unknown>> {
@@ -289,7 +312,7 @@ export default {
         return game ? json({ game }, headers) : json({ error: 'Nom manquant' }, headers, 400);
       }
       if (path.endsWith('/identify')) {
-        const game = await identify(req, env);
+        const game = await identify(req, env, ctx);
         return game ? json({ game }, headers) : json({ error: 'Image invalide' }, headers, 400);
       }
       return json({ error: 'Route inconnue' }, headers, 404);

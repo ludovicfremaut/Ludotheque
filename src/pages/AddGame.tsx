@@ -385,9 +385,9 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
         return onPrefill({ image: await fileToCover(f) });
       }
       const hit = searchCatalog(catalog, g.name, 1)[0];
-      if (hit && (g.confidence ?? 0) > 0.6) return onFound({ ...hit, image: hit.image ?? (await fileToCover(f)) });
+      if (hit && (g.confidence ?? 0) > 0.6) return onFound({ ...hit, image: hit.image ?? g.image ?? (await fileToCover(f)) });
       toast(`Lumo pense à « ${g.name} » : vérifiez la fiche`);
-      return onPrefill({ ...g, image: await fileToCover(f) });
+      return onPrefill({ ...g, image: g.image || (await fileToCover(f)) });
     } catch (e) {
       toast((e as Error).message);
     }
