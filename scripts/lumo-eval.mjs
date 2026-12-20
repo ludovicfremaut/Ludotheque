@@ -30,3 +30,4 @@ for (const page of PAGES) {
   }
 }
 console.log('\nScore (approx.) :', score);
+// rev
