@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { findByEan, fromCatalog, importCsv, isDuplicate, isValidEan, searchCatalog, type CatalogGame, type Game } from '../core';
 import { fileToCover } from '../services/image';
-import { identifyBox } from '../services/lumoClient';
+import { identifyBox, resolveLumoEndpoint } from '../services/lumoClient';
 const scanner = () => import('../services/scanner');
 import { catalog, store, useStore } from '../services/store';
 import { ask, Cover, Segment, toast } from '../ui/components';
@@ -175,7 +175,7 @@ function ScanAdd({ onFound, onUnknown }: { onFound: (c: CatalogGame) => void; on
 }
 
 function PhotoAdd({ onFound, onPrefill }: { onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>) => void }) {
-  const endpoint = useStore((s) => s.settings.lumoEndpoint);
+  const endpoint = resolveLumoEndpoint(useStore((s) => s.settings.lumoEndpoint));
   const [image, setImage] = useState<string>('');
   const [busy, setBusy] = useState('');
   const input = useRef<HTMLInputElement>(null);

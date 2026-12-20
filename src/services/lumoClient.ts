@@ -1,5 +1,11 @@
 import type { Game } from '../core';
 
+/** Adresse du Lumo gratuit (Cloudflare Workers AI) utilisée quand aucune n'est saisie dans les Réglages. */
+export const DEFAULT_LUMO_ENDPOINT: string = import.meta.env.VITE_LUMO_ENDPOINT || '';
+
+/** Adresse effective : celle des Réglages, sinon l'adresse par défaut. */
+export const resolveLumoEndpoint = (custom?: string) => (custom ?? '').trim() || DEFAULT_LUMO_ENDPOINT;
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;

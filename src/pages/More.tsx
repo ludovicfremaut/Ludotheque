@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { collectionStats, exportCsv } from '../core';
 import { download } from '../services/image';
 import { store, useStore, type State } from '../services/store';
+import { DEFAULT_LUMO_ENDPOINT, resolveLumoEndpoint } from '../services/lumoClient';
 import { ask, Cover, Empty, GameCard, GameRow, toast } from '../ui/components';
 
 const LINKS = [
@@ -239,7 +240,7 @@ export function Settings() {
   const test = async () => {
     setTesting('Test en cours…');
     try {
-      const r = await fetch(endpoint.replace(/\/$/, ''), { method: 'GET' });
+      const r = await fetch(resolveLumoEndpoint(endpoint).replace(/\/$/, ''), { method: 'GET' });
       const d = await r.json();
       setTesting(d?.name === 'Lumo' ? '✅ Lumo répond' : '⚠️ Réponse inattendue');
     } catch {
@@ -265,23 +266,23 @@ export function Settings() {
         </label>
       </section>
       <section className="glass card stack">
-        <h3>🔮 Lumo IA (Claude)</h3>
+        <h3>🔮 Lumo IA (gratuite)</h3>
         <p className="faint">
-          Sans réglage, Lumo fonctionne hors ligne. Pour la recherche des nouveautés en temps réel et la reconnaissance des boîtes en photo, déployez le petit proxy fourni (dossier <code>worker/</code>, Cloudflare Workers) et collez son adresse ici. Votre clé API reste sur le serveur.
+          {DEFAULT_LUMO_ENDPOINT ? 'Lumo est branché par défaut sur son IA gratuite (Cloudflare Workers AI) : nouveautés Philibert en direct et reconnaissance des boîtes en photo. Laissez le champ vide pour garder ce service, ou collez l’adresse de votre propre Worker.' : 'Sans réglage, Lumo fonctionne hors ligne. Pour les nouveautés Philibert en direct et la reconnaissance des boîtes en photo, déployez le Worker gratuit fourni (dossier worker/, Cloudflare Workers AI, aucune clé API) et collez son adresse ici.'}
         </p>
         <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input className="input" placeholder="https://ludotheque-lumo.votre-compte.workers.dev" value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
+          <input className="input" placeholder={DEFAULT_LUMO_ENDPOINT || 'https://ludotheque-lumo.votre-compte.workers.dev'} value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
           <button
             className="btn primary"
             onClick={() => {
               store.updateSettings({ lumoEndpoint: endpoint.trim() });
-              toast(endpoint.trim() ? 'Lumo connecté' : 'Lumo repasse hors ligne');
+              toast(endpoint.trim() ? 'Lumo connecté' : DEFAULT_LUMO_ENDPOINT ? 'Lumo utilise le service par défaut' : 'Lumo repasse hors ligne');
             }}
           >
             Enregistrer
           </button>
         </div>
-        {endpoint && (
+        {resolveLumoEndpoint(endpoint) && (
           <button className="btn sm" style={{ width: 'fit-content' }} onClick={test}>
             Tester la connexion
           </button>

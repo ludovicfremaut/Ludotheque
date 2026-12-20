@@ -12,7 +12,7 @@ Conçu par [letempsdunsite](https://letempsdunsite.fr).
 | 🗂 **Classement automatique** | Chaque jeu est rangé tout seul par type (coopératif, ambiance, stratégie, familial, duel, solo, enquête…), par durée (express → long) et par complexité (léger, initié, expert). Vue « étagères auto » |
 | 🎲 **Tirage au sort** | Machine à sous animée avec 4 modes (équitable, les oubliés, coups de cœur, chaos), « qui est là ? », veto, tournoi de jeux en duels, désignation du premier joueur, jeu du jour |
 | ✨ **Ce soir on joue** | Suggestions selon joueurs, temps, âge du plus jeune, complexité, envie, avec un score de correspondance et ses raisons |
-| 🔮 **Lumo** | Compagnon IA : répond hors ligne (moteur local) ou via Claude (recherche web des nouveautés, liens d’achat Philibert, reconnaissance des boîtes) |
+| 🔮 **Lumo** | Compagnon IA : répond hors ligne (moteur local) ou via son IA gratuite Cloudflare Workers AI (nouveautés lues en direct sur Philibert, liens d’achat, reconnaissance des boîtes) |
 | 📈 **Suivi** | Parties jouées, champions, prêts, liste d’envies, statistiques, sauvegarde/restauration JSON, export CSV |
 
 Les données restent **sur l’appareil** (IndexedDB). Aucun compte, aucun serveur obligatoire.
@@ -36,7 +36,7 @@ src/
   data/        Catalogue intégré et flux de nouveautés
   services/    Persistance (adaptateur), scanner, images, client Lumo
   ui/ pages/   Interface React
-worker/        Proxy Cloudflare Worker vers l’API Claude (Lumo IA)
+worker/        Cloudflare Worker de Lumo (Workers AI gratuit + nouveautés Philibert)
 ```
 
 ## Application mobile
@@ -52,21 +52,25 @@ npx cap open ios
 
 Identifiant d’app : `fr.letempsdunsite.ludotheque`. La persistance passe par `StorageAdapter` (`src/services/storage.ts`) : on peut brancher `@capacitor/preferences` ou SQLite sans toucher au reste. Pour une app Expo/React Native, réutilisez `src/core` tel quel.
 
-## Lumo IA (optionnel)
+## Lumo IA (gratuite, sans clé API)
+
+Lumo tourne sur **Cloudflare Workers AI** (modèle Gemma 4, texte + photo), dans l’offre gratuite de Cloudflare (10 000 neurones par jour, largement suffisant pour une ludothèque). Aucune clé API, aucun abonnement.
+
+- `POST /chat` : conversation, avec la collection en contexte. Quand on parle de nouveautés ou d’achats, le Worker lit les pages *Nouveaux produits* et *À venir* de Philibert (cache 6 h) et les donne au modèle, avec les liens d’achat.
+- `POST /identify` : reconnaissance d’une boîte de jeu en photo.
+- `GET /news` : nouveautés Philibert lues en direct.
 
 ```bash
 cd worker
 npm install
-npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler deploy
 ```
 
-Collez ensuite l’adresse du Worker dans **Réglages → Lumo IA**. La clé reste côté serveur.
+L’adresse du Worker est intégrée à l’app au build (`VITE_LUMO_ENDPOINT`). On peut la remplacer dans **Réglages → Lumo IA**. Seules les origines listées dans `ALLOWED_ORIGINS` peuvent consommer le quota.
 
 ## Déploiement
 
 - **GitHub Pages** : automatique à chaque push sur `dev` (workflow `CI & déploiement`), une fois Pages activé dans *Settings → Pages → Source : GitHub Actions*. L’app sera alors servie sur `https://ludovicfremaut.github.io/Ludotheque/`.
-- **Docker / Traefik** : `docker compose up -d --build` (sert `dist/` avec static-web-server sur `ludotheque.duckdns.org`).
 
 ## Licence
 

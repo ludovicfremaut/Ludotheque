@@ -1,8 +1,10 @@
 name = "ludotheque-lumo"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
-compatibility_flags = ["nodejs_compat"]
 
-# Secret à définir une fois : npx wrangler secret put ANTHROPIC_API_KEY
+# IA gratuite : Cloudflare Workers AI (aucune clé API, 10 000 neurones offerts par jour).
+[ai]
+binding = "AI"
+
 [vars]
-ALLOWED_ORIGINS = "https://ludovicfremaut.github.io,https://ludotheque.duckdns.org,http://localhost:5173,capacitor://localhost,https://localhost"
+ALLOWED_ORIGINS = "https://ludovicfremaut.github.io,http://localhost:5173,capacitor://localhost,https://localhost"

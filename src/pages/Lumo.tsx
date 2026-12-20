@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import releasesJson from '../data/releases.json';
 import { buyLinks, uid, slugify, collectionStats, describeCriteria, draw, fold, parseQuery, suggest, daysSince, lastPlayed, type Game, type Play, type Release } from '../core';
-import { askLumo, type ChatMessage } from '../services/lumoClient';
+import { askLumo, resolveLumoEndpoint, type ChatMessage } from '../services/lumoClient';
 import { store, useStore } from '../services/store';
 import { Cover, MiniMarkdown, toast } from '../ui/components';
 
@@ -58,7 +58,7 @@ function offlineAnswer(q: string, games: Game[], plays: Play[]): string {
 export default function Lumo() {
   const games = useStore((s) => s.games);
   const plays = useStore((s) => s.plays);
-  const endpoint = useStore((s) => s.settings.lumoEndpoint);
+  const endpoint = resolveLumoEndpoint(useStore((s) => s.settings.lumoEndpoint));
   const [messages, setMessages] = useState<ChatMessage[]>([
     { role: 'assistant', content: 'Bonsoir, je suis **Lumo** 🔮, votre compagnon de table. Dites-moi combien vous êtes, le temps dont vous disposez, ou demandez-moi les nouveautés à acheter.' },
   ]);
@@ -137,7 +137,7 @@ export default function Lumo() {
           </form>
           {!endpoint && (
             <p className="faint">
-              Branchez Lumo à l’IA Claude (recherche des sorties en temps réel, reconnaissance des boîtes) dans les <Link to="/reglages">Réglages</Link>.
+              Branchez Lumo à son IA gratuite (nouveautés Philibert en direct, reconnaissance des boîtes) dans les <Link to="/reglages">Réglages</Link>.
             </p>
           )}
         </section>

@@ -1,132 +1,227 @@
 /**
- * Lumo — proxy Cloudflare Worker vers l'API Claude.
- * La clé API reste côté serveur : l'app web/mobile n'appelle que ce Worker.
+ * Lumo — Cloudflare Worker gratuit, propulsé par Workers AI (aucune clé API).
+ * L'IA tourne sur l'offre gratuite de Cloudflare (10 000 neurones par jour).
  *
+ *  GET  /          → { ok, name: 'Lumo' }
+ *  GET  /news      → { items }            nouveautés lues sur Philibert (cache 6 h)
  *  POST /chat      { messages, collection }  → { text }
  *  POST /identify  { image (dataURL) }       → { game }
  */
-import Anthropic from '@anthropic-ai/sdk';
 
 interface Env {
-  ANTHROPIC_API_KEY: string;
+  AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
   ALLOWED_ORIGINS: string;
 }
 
-const MODEL = 'claude-opus-5-5';
+/** Gemma 4 : disponible sur l'offre gratuite, multimodal (texte + image). */
+const MODEL = '@cf/google/gemma-4-26b-a4b-it';
+
+const PHILIBERT = 'https://www.philibertnet.com';
+/** Pages lues : nouveautés (2 pages) et jeux à venir. */
+const NEWS_URLS = [`${PHILIBERT}/fr/nouveaux-produits`, `${PHILIBERT}/fr/nouveaux-produits?p=2`, `${PHILIBERT}/fr/18622-a-venir`];
+/** Écarte figurines, peinture et accessoires : Lumo ne propose que des jeux. */
+const NOT_A_GAME = /warhammer|citadel|figurine|peinture|paint|pinceau|sleeve|prot[eè]ge|dés\b|set de d[ée]s|tapis|playmat|insert|organiseur|torchlight|\bteam\b|équipe de/i;
 
 const SYSTEM = `Tu es Lumo, le compagnon de table de l'application Ludothèque.
 Tu parles français, avec chaleur et concision (8 lignes maximum sauf demande contraire).
-Tu connais la collection de l'utilisateur (fournie en JSON) : appuie-toi dessus en priorité pour conseiller quoi jouer.
-Pour les nouveautés et les idées d'achat : cherche sur le web les sorties récentes (moins de 12 mois),
-propose 3 à 5 jeux absents de sa collection qui correspondent à ses goûts, avec pour chacun une phrase de pitch,
-le nombre de joueurs, la durée, et un lien d'achat Philibert au format Markdown :
-[Voir sur Philibert](https://www.philibertnet.com/fr/recherche?search_query=NOM+DU+JEU).
-N'invente jamais un jeu : si tu n'es pas sûr qu'il existe, ne le cite pas.`;
+Tu connais la collection de l'utilisateur (fournie en JSON, clés : n=nom, s=statut, p=joueurs, d=durée max, w=complexité, r=note, c=catégories) : appuie-toi dessus en priorité pour conseiller quoi jouer.
+Pour les nouveautés et les idées d'achat : utilise en priorité la liste « Nouveautés Philibert » fournie quand elle est présente,
+propose 3 à 5 jeux absents de sa collection qui correspondent à ses goûts, avec pour chacun une phrase de pitch
+et un lien d'achat au format Markdown [Voir sur Philibert](URL). Utilise l'URL fournie dans la liste quand elle existe, sinon
+https://www.philibertnet.com/fr/recherche?search_query=NOM+DU+JEU.
+N'invente jamais un jeu ni une caractéristique : si tu n'es pas sûr, dis-le.`;
 
-function cors(origin: string | null, env: Env) {
+const NEWS_HINT = /nouveau|nouveaut|sortie|r[ée]cent|acheter|achat|cadeau|offrir|id[ée]e|recommand|conseill|d[ée]couvr|philibert|boutique/i;
+
+/* ---------------------------------------------------------------- utilitaires */
+
+function corsHeaders(origin: string | null, env: Env) {
   const allowed = env.ALLOWED_ORIGINS.split(',').map((s) => s.trim());
-  const ok = origin && (allowed.includes(origin) || origin.startsWith('http://localhost'));
+  const ok = !!origin && (allowed.includes(origin) || origin.startsWith('http://localhost'));
   return {
-    'Access-Control-Allow-Origin': ok ? origin! : allowed[0],
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
-    Vary: 'Origin',
+    ok,
+    headers: {
+      'Access-Control-Allow-Origin': ok ? origin! : allowed[0],
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      Vary: 'Origin',
+    } as Record<string, string>,
   };
 }
 
 const json = (data: unknown, headers: Record<string, string>, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { ...headers, 'Content-Type': 'application/json' } });
 
-export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
-    const headers = cors(req.headers.get('Origin'), env);
-    if (req.method === 'OPTIONS') return new Response(null, { headers });
-    if (req.method !== 'POST') return json({ ok: true, name: 'Lumo' }, headers);
+/** Workers AI renvoie soit { response }, soit un objet au format OpenAI. */
+function textOf(out: unknown): string {
+  const o = out as { response?: unknown; choices?: { message?: { content?: unknown } }[] };
+  const raw = o?.response ?? o?.choices?.[0]?.message?.content ?? '';
+  return typeof raw === 'string' ? raw : JSON.stringify(raw);
+}
 
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
-    const path = new URL(req.url).pathname;
+function parseJsonLoose(text: string): Record<string, unknown> {
+  const m = /\{[\s\S]*\}/.exec(text.replace(/```(?:json)?/g, ''));
+  try {
+    return m ? JSON.parse(m[0]) : {};
+  } catch {
+    return {};
+  }
+}
+
+const decode = (s: string) =>
+  s
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/* ---------------------------------------------------------- nouveautés Philibert */
+
+export interface NewsItem {
+  name: string;
+  url: string;
+  price?: string;
+}
+
+/** Extrait les fiches produit d'une page de liste Philibert (PrestaShop). */
+export function parsePhilibert(html: string): NewsItem[] {
+  const items = new Map<string, NewsItem>();
+  // Fiches produit : /fr/<categorie>/<id>-<slug>.html
+  const re = /<a\b[^>]*href="((?:https:\/\/www\.philibertnet\.com)?\/fr\/[^"]*\/\d+-[^"]+\.html)"[^>]*>([\s\S]*?)<\/a>/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html))) {
+    const url = (m[1].startsWith('/') ? PHILIBERT + m[1] : m[1]).split('#')[0];
+    const tag = m[0].slice(0, m[0].indexOf('>') + 1);
+    const title = /title="([^"]+)"/.exec(tag)?.[1];
+    const name = decode(title || m[2]);
+    if (!name || name.length < 2 || name.length > 120 || /^(voir|ajouter|d[ée]tails?|plus)/i.test(name)) continue;
+    if (!items.has(url)) items.set(url, { name, url });
+    else if (name.length > items.get(url)!.name.length && !/<img/i.test(m[2])) items.get(url)!.name = name;
+  }
+  // Prix éventuels (même ordre que les produits)
+  const prices = [...html.matchAll(/class="[^"]*\bprice\b[^"]*"[^>]*>\s*([\d\s.,]+\s*€)/gi)].map((p) => decode(p[1]));
+  const list = [...items.values()];
+  if (prices.length === list.length) list.forEach((it, i) => (it.price = prices[i]));
+  return list.slice(0, 60);
+}
+
+async function philibertNews(ctx?: ExecutionContext): Promise<NewsItem[]> {
+  const cache = (caches as unknown as { default: Cache }).default;
+  const key = new Request('https://lumo.cache/philibert-news-v1');
+  const hit = await cache.match(key);
+  if (hit) return (await hit.json()) as NewsItem[];
+
+  const all = new Map<string, NewsItem>();
+  const pages = await Promise.all(
+    NEWS_URLS.map(async (url) => {
+      try {
+        const res = await fetch(url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; LudothequeLumo/1.0)',
+            'Accept-Language': 'fr-FR,fr;q=0.9',
+            Accept: 'text/html',
+          },
+          redirect: 'follow',
+        });
+        return res.ok ? parsePhilibert(await res.text()) : [];
+      } catch {
+        return []; // boutique injoignable : on garde les autres pages
+      }
+    }),
+  );
+  for (const it of pages.flat()) if (!NOT_A_GAME.test(it.name) && !all.has(it.url)) all.set(it.url, it);
+  const items = [...all.values()].slice(0, 50);
+  if (items.length) {
+    const put = cache.put(key, new Response(JSON.stringify(items), { headers: { 'Cache-Control': 'max-age=21600' } }));
+    if (ctx) ctx.waitUntil(put);
+    else await put;
+  }
+  return items;
+}
+
+/* ------------------------------------------------------------------- routes */
+
+async function chat(req: Request, env: Env, ctx: ExecutionContext) {
+  const body = (await req.json()) as { messages?: { role: string; content: string }[]; collection?: unknown };
+  const messages = (body.messages ?? [])
+    .slice(-12)
+    .filter((m) => m.role === 'user' || m.role === 'assistant')
+    .map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) }));
+  const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
+
+  let context = `Collection de l'utilisateur : ${JSON.stringify(body.collection ?? []).slice(0, 30000)}`;
+  if (NEWS_HINT.test(last)) {
+    const news = await philibertNews(ctx);
+    context += news.length
+      ? `\n\nNouveautés Philibert (lues sur philibertnet.com aujourd'hui) :\n${news.map((n) => `- ${n.name}${n.price ? ` (${n.price})` : ''} : ${n.url}`).join('\n')}`
+      : `\n\nLa liste des nouveautés Philibert n'a pas pu être lue : propose des jeux récents que tu connais avec certitude, avec un lien de recherche Philibert, et précise que la liste en direct est indisponible.`;
+  }
+
+  const out = await env.AI.run(MODEL, {
+    messages: [{ role: 'system', content: `${SYSTEM}\n\n${context}` }, ...messages],
+    max_tokens: 1200,
+    temperature: 0.6,
+  });
+  return { text: textOf(out).trim() || "Je n'ai pas de réponse pour l'instant, réessayez." };
+}
+
+async function identify(req: Request, env: Env) {
+  const { image } = (await req.json()) as { image?: string };
+  if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 4_000_000) return null;
+  const out = await env.AI.run(MODEL, {
+    messages: [
+      {
+        role: 'user',
+        content: [
+          { type: 'image_url', image_url: { url: image } },
+          {
+            type: 'text',
+            text: `Identifie ce jeu de société à partir de la photo de sa boîte. Réponds UNIQUEMENT avec un objet JSON, en français :
+{"name": string, "confidence": nombre entre 0 et 1, "year": entier, "publisher": string, "minPlayers": entier, "maxPlayers": entier,
+"minDuration": minutes, "maxDuration": minutes, "age": entier, "complexity": nombre de 1 à 5, "categories": [string], "mechanics": [string], "description": "une phrase"}
+Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le jeu, mets confidence à 0.`,
+          },
+        ],
+      },
+    ],
+    max_tokens: 800,
+    temperature: 0.1,
+  });
+  const game = parseJsonLoose(textOf(out));
+  return typeof game.name === 'string' ? game : { name: '', confidence: 0 };
+}
+
+export default {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const { ok, headers } = corsHeaders(req.headers.get('Origin'), env);
+    if (req.method === 'OPTIONS') return new Response(null, { headers });
+    const path = new URL(req.url).pathname.replace(/\/$/, '');
 
     try {
-      if (path.endsWith('/chat')) {
-        const body = (await req.json()) as { messages: { role: 'user' | 'assistant'; content: string }[]; collection?: unknown };
-        const messages = (body.messages ?? []).slice(-12).map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) }));
-        const response = await client.beta.messages.create({
-          model: MODEL,
-          max_tokens: 16000,
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
-          output_config: { effort: 'medium' },
-          system: [
-            { type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } },
-            { type: 'text', text: `Collection de l'utilisateur : ${JSON.stringify(body.collection ?? []).slice(0, 60000)}` },
-          ],
-          tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 4 }],
-          messages,
-        });
-        if (response.stop_reason === 'refusal') return json({ text: 'Je ne peux pas répondre à cette demande.' }, headers);
-        const text = response.content
-          .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
-          .map((b) => b.text)
-          .join('');
-        return json({ text }, headers);
+      if (req.method === 'GET') {
+        if (path.endsWith('/news')) return json({ items: await philibertNews(ctx) }, headers);
+        return json({ ok: true, name: 'Lumo', model: MODEL }, headers);
       }
+      if (req.method !== 'POST') return json({ error: 'Méthode non prise en charge' }, headers, 405);
+      // Seule l'app (origines autorisées) peut consommer le quota gratuit.
+      if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
 
+      if (path.endsWith('/chat')) return json(await chat(req, env, ctx), headers);
       if (path.endsWith('/identify')) {
-        const { image } = (await req.json()) as { image: string };
-        const m = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/.exec(image ?? '');
-        if (!m) return json({ error: 'Image invalide' }, headers, 400);
-        const response = await client.beta.messages.create({
-          model: MODEL,
-          max_tokens: 4000,
-          betas: ['server-side-fallback-2026-07-01'],
-          fallbacks: 'default',
-          output_config: {
-            effort: 'low',
-            format: {
-              type: 'json_schema',
-              schema: {
-                type: 'object',
-                additionalProperties: false,
-                required: ['name', 'confidence'],
-                properties: {
-                  name: { type: 'string' },
-                  confidence: { type: 'number' },
-                  year: { type: 'integer' },
-                  publisher: { type: 'string' },
-                  minPlayers: { type: 'integer' },
-                  maxPlayers: { type: 'integer' },
-                  minDuration: { type: 'integer' },
-                  maxDuration: { type: 'integer' },
-                  age: { type: 'integer' },
-                  complexity: { type: 'number' },
-                  categories: { type: 'array', items: { type: 'string' } },
-                  mechanics: { type: 'array', items: { type: 'string' } },
-                  description: { type: 'string' },
-                },
-              },
-            },
-          },
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'image', source: { type: 'base64', media_type: m[1] as 'image/jpeg', data: m[2] } },
-                {
-                  type: 'text',
-                  text: "Identifie ce jeu de société à partir de la photo de sa boîte. Réponds en JSON, en français (catégories et mécaniques en français, description d'une phrase). confidence entre 0 et 1.",
-                },
-              ],
-            },
-          ],
-        });
-        const text = response.content.find((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')?.text ?? '{}';
-        return json({ game: JSON.parse(text) }, headers);
+        const game = await identify(req, env);
+        return game ? json({ game }, headers) : json({ error: 'Image invalide' }, headers, 400);
       }
       return json({ error: 'Route inconnue' }, headers, 404);
     } catch (e) {
-      if (e instanceof Anthropic.RateLimitError) return json({ error: 'Lumo est très demandé, réessayez dans un instant.' }, headers, 429);
-      if (e instanceof Anthropic.APIError) return json({ error: `Erreur API (${e.status})` }, headers, 502);
-      return json({ error: 'Erreur inattendue' }, headers, 500);
+      const msg = String((e as Error)?.message ?? e);
+      if (/4006|neuron|quota|limit|429|3040|capacity/i.test(msg))
+        return json({ error: 'Lumo a atteint son quota gratuit du jour, réessayez demain.' }, headers, 429);
+      return json({ error: 'Lumo a rencontré une erreur, réessayez dans un instant.' }, headers, 502);
     }
   },
 };
