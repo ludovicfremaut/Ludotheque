@@ -1,33 +1,32 @@
-// Compare les modèles de vision gratuits sur de vraies photos de boîtes, via le Worker Lumo.
+// Évalue la reconnaissance photo de Lumo sur de vraies boîtes (visuels Philibert), via le Worker déployé.
 // Lancé par .github/workflows/lumo-eval.yml.
-const URL = 'https://ludotheque-lumo.fremaut.workers.dev/identify';
-const UA = 'LudothequeLumoCI/1.0 (github.com/ludovicfremaut/Ludotheque)';
-const MODELS = (process.env.MODELS || '@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-4-scout-17b-16e-instruct,@cf/mistralai/mistral-small-3.1-24b-instruct,@cf/thinkingmachines/inkling-2-small').split(',');
-const PAGES = ['Ticket_to_Ride_(board_game)', 'Pandemic_(board_game)', 'Azul_(board_game)', '7_Wonders_(board_game)', 'Dixit_(board_game)', 'Codenames_(board_game)', 'Splendor_(game)', 'Wingspan_(board_game)', 'Catan', 'Carcassonne_(board_game)', 'Terraforming_Mars_(board_game)', 'Dobble'];
+const WORKER = 'https://ludotheque-lumo.fremaut.workers.dev/identify';
+const UA = 'Mozilla/5.0 (compatible; LudothequeLumoCI/1.0)';
+const MODELS = (process.env.MODELS || 'default').split(',');
+const GAMES = ['Azul', 'Dixit', 'Les Aventuriers du Rail Europe', 'Pandemic', 'Splendor', '7 Wonders', 'Codenames', 'Skyjo', 'Catan', 'Wingspan', 'Ark Nova', 'Cascadia'];
 
-async function pageImage(page) {
-  const u = `https://en.wikipedia.org/w/api.php?action=query&format=json&titles=${page}&prop=pageimages&piprop=thumbnail&pithumbsize=900`;
-  const d = await (await fetch(u, { headers: { 'User-Agent': UA } })).json();
-  return Object.values(d.query?.pages ?? {})[0]?.thumbnail?.source;
+async function boxImage(name) {
+  const html = await (await fetch(`https://www.philibertnet.com/fr/recherche?search_query=${encodeURIComponent(name)}`, { headers: { 'User-Agent': UA, 'Accept-Language': 'fr-FR' } })).text();
+  const imgs = [...html.matchAll(/(https:\/\/[^"' ]+?(?:large|home|medium)_default[^"' ]+?\.jpg)/g)].map((m) => m[1]);
+  return imgs[0] ? imgs[0].replace(/(home|medium)_default/, 'large_default') : null;
 }
 
-const score = {};
-for (const page of PAGES) {
-  const url = await pageImage(page).catch(() => null);
-  if (!url) { console.log(`\n## ${page}: aucune image`); continue; }
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '');
+let ok = 0, total = 0;
+for (const name of GAMES) {
+  const url = await boxImage(name).catch(() => null);
+  if (!url) { console.log(`\n## ${name}: aucune image`); continue; }
   const res = await fetch(url, { headers: { 'User-Agent': UA } });
-  const mime = res.headers.get('content-type')?.split(';')[0] || 'image/jpeg';
-  const image = `data:${mime === 'image/png' ? 'image/png' : 'image/jpeg'};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
-  console.log(`\n## ${page} (${url.split('/').pop()})`);
+  const image = `data:image/jpeg;base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+  console.log(`\n## ${name} (${url.split('/').pop()}, ${Math.round(image.length / 1024)} Ko)`);
   for (const model of MODELS) {
     const t = Date.now();
-    const r = await fetch(URL, { method: 'POST', headers: { Origin: 'https://ludovicfremaut.github.io', 'Content-Type': 'application/json' }, body: JSON.stringify({ image, model }) });
+    const r = await fetch(WORKER, { method: 'POST', headers: { Origin: 'https://ludovicfremaut.github.io', 'Content-Type': 'application/json' }, body: JSON.stringify(model === 'default' ? { image } : { image, model }) });
     const j = await r.json().catch(() => ({}));
     const g = j.game ?? {};
-    const ok = g.name && page.toLowerCase().replace(/_\(.*/, '').split('_')[0].slice(0, 5) === g.name.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5).replace(/^(.{0})/, '$1') ;
-    score[model] = (score[model] ?? 0) + (ok ? 1 : 0);
-    console.log(`  ${model}: ${((Date.now() - t) / 1000).toFixed(1)}s ${r.status} ${g.name ?? ''} (${g.confidence ?? '-'}) ${j.error ?? ''} ${j.detail ?? ''} ${g.debug ? 'DEBUG ' + String(g.debug).slice(0, 200) : ''}`);
+    const good = !!g.name && (norm(g.name).includes(norm(name).slice(0, 6)) || norm(name).includes(norm(g.name).slice(0, 6)));
+    total++; if (good) ok++;
+    console.log(`  ${good ? 'OK ' : 'KO '} ${model}: ${((Date.now() - t) / 1000).toFixed(1)}s ${r.status} « ${g.name ?? ''} » (${g.confidence ?? '-'}) ${j.error ?? ''} ${j.detail ?? ''}`);
   }
 }
-console.log('\nScore (approx.) :', score);
-// rev
+console.log(`\nRésultat : ${ok}/${total} reconnus`);

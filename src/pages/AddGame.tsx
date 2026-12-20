@@ -281,17 +281,24 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
       if (r.kind === 'prefill') toast(`Trouvé sur ${r.from} : vérifiez la fiche`);
       return onPrefill({ ...r.game, image: r.game.image ?? (await fileToCover(f)) });
     }
-    if (endpoint) {
-      setBusy('Lumo observe la boîte…');
-      try {
-        const g = await identifyBox(endpoint, cover);
-        setBusy('');
-        const hit = g.name ? searchCatalog(catalog, g.name, 1)[0] : undefined;
-        if (hit && (g.confidence ?? 0) > 0.6) return onFound({ ...hit, image: hit.image ?? (await fileToCover(f)) });
-        return onPrefill({ ...g, image: await fileToCover(f) });
-      } catch (e) {
-        toast((e as Error).message);
+    if (!endpoint) {
+      setBusy('');
+      return toast('Aucun code-barres lisible, et Lumo IA n’est pas branché (Réglages → Lumo IA).');
+    }
+    setBusy('Lumo observe la boîte…');
+    try {
+      const g = await identifyBox(endpoint, await fileToCover(f, 1280, 0.85));
+      setBusy('');
+      if (!g.name) {
+        toast('Lumo n’a pas reconnu la boîte. Reprenez-la de face, titre bien lisible, ou tapez son nom.');
+        return onPrefill({ image: await fileToCover(f) });
       }
+      const hit = searchCatalog(catalog, g.name, 1)[0];
+      if (hit && (g.confidence ?? 0) > 0.6) return onFound({ ...hit, image: hit.image ?? (await fileToCover(f)) });
+      toast(`Lumo pense à « ${g.name} » : vérifiez la fiche`);
+      return onPrefill({ ...g, image: await fileToCover(f) });
+    } catch (e) {
+      toast((e as Error).message);
     }
     setBusy('');
   };

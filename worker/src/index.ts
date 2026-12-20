@@ -21,6 +21,7 @@ interface Env {
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 /** Modèle utilisé pour reconnaître les boîtes en photo. */
 const VISION_MODEL = MODEL;
+const FALLBACK_VISION_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 
 const PHILIBERT = 'https://www.philibertnet.com';
 /** Pages lues : nouveautés (2 pages) et jeux à venir. */
@@ -211,8 +212,17 @@ Si tu ne connais pas ce jeu, mets confidence à 0 et n'invente rien.`,
 
 async function identify(req: Request, env: Env) {
   const { image, model } = (await req.json()) as { image?: string; model?: string };
-  const visionModel = model && VISION_MODELS.includes(model) ? model : VISION_MODEL;
-  if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 4_000_000) return null;
+  if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 6_000_000) return null;
+  if (model && VISION_MODELS.includes(model)) return identifyWith(env, model, image!);
+  const first = await identifyWith(env, VISION_MODEL, image!);
+  if (first.name) return first;
+  // Second avis : un autre modèle gratuit. Moins fiable, donc confiance plafonnée (fiche à vérifier).
+  const second = await identifyWith(env, FALLBACK_VISION_MODEL, image!).catch(() => null);
+  if (second?.name) return { ...second, confidence: Math.min(Number(second.confidence) || 0, 0.5) };
+  return first;
+}
+
+async function identifyWith(env: Env, visionModel: string, image: string): Promise<Record<string, unknown>> {
   const out = await env.AI.run(visionModel, {
     messages: [
       {
