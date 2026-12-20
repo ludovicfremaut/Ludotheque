@@ -62,3 +62,17 @@ export async function enrichByName(endpoint: string, name: string, publisher?: s
   if (!res.ok) throw new Error(data.error ?? 'Pré-remplissage impossible');
   return data.game;
 }
+
+/** Jeu trouvé en ligne par son nom (Philibert, repli BoardGameGeek). */
+export interface OnlineHit extends Partial<Game> {
+  name: string;
+  url?: string;
+  source: 'philibert' | 'bgg';
+}
+
+export async function searchOnline(endpoint: string, q: string, signal?: AbortSignal): Promise<OnlineHit[]> {
+  const res = await fetch(`${endpoint.replace(/\/$/, '')}/search?q=${encodeURIComponent(q)}`, { signal: signal ?? AbortSignal.timeout(15000) });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? 'Recherche en ligne impossible');
+  return data.items ?? [];
+}

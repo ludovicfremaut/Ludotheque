@@ -74,22 +74,10 @@ export function philibertResults(html: string): { url: string; ean?: string }[] 
 
 const int = (s?: string) => (s ? parseInt(s, 10) : undefined);
 
-/** Lit une fiche produit Philibert : nom, jaquette, éditeur, joueurs, durée, âge, EAN. */
-export function parsePhilibertProduct(html: string, url: string): Omit<EanGame, 'source'> & { gtin?: string } {
-  const name = decode(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '');
-  const image = /property="og:image"\s+content="([^"]+)"/.exec(html)?.[1] ?? /content="([^"]+)"\s+property="og:image"/.exec(html)?.[1];
-  const gtin = /"gtin(?:13)?"\s*:\s*"(\d{8,14})"/.exec(html)?.[1];
-  const feature = (label: string) => {
-    const re = new RegExp(`product-features__name[^>]*>\\s*${label}\\s*<\\/[^>]+>([\\s\\S]{0,400}?)<\\/(?:li|div|dd|tr)>`, 'i');
-    const m = re.exec(html);
-    return m ? decode(m[1]) : undefined;
-  };
-  const top = [...html.matchAll(/product-top-features__item-label[^>]*>([^<]+)/g)].map((m) => decode(m[1]));
-  const game: Omit<EanGame, 'source'> & { gtin?: string } = { ean: gtin ?? '', name, url, gtin };
-  if (image) game.image = image;
-  const publisher = feature('[ÉE]diteur');
-  if (publisher) game.publisher = publisher;
-  for (const t of top) {
+/** Caractéristiques Philibert : « 2 à 4 joueurs », « à partir de 10 ans », « 30mn à 1h »… */
+export function parseFeatures(labels: string[]): Partial<Omit<EanGame, "source">> {
+  const game: Partial<Omit<EanGame, "source">> = {};
+  for (const t of labels) {
     let m: RegExpExecArray | null;
     if (/joueur/i.test(t)) {
       if ((m = /(\d+)\s*(?:à|-)\s*(\d+)/.exec(t))) [game.minPlayers, game.maxPlayers] = [int(m[1]), int(m[2])];
@@ -105,6 +93,25 @@ export function parsePhilibertProduct(html: string, url: string): Omit<EanGame, 
       else if (mins.length) game.minDuration = game.maxDuration = mins[0];
     }
   }
+  return game;
+}
+
+/** Lit une fiche produit Philibert : nom, jaquette, éditeur, joueurs, durée, âge, EAN. */
+export function parsePhilibertProduct(html: string, url: string): Omit<EanGame, 'source'> & { gtin?: string } {
+  const name = decode(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '');
+  const image = /property="og:image"\s+content="([^"]+)"/.exec(html)?.[1] ?? /content="([^"]+)"\s+property="og:image"/.exec(html)?.[1];
+  const gtin = /"gtin(?:13)?"\s*:\s*"(\d{8,14})"/.exec(html)?.[1];
+  const feature = (label: string) => {
+    const re = new RegExp(`product-features__name[^>]*>\\s*${label}\\s*<\\/[^>]+>([\\s\\S]{0,400}?)<\\/(?:li|div|dd|tr)>`, 'i');
+    const m = re.exec(html);
+    return m ? decode(m[1]) : undefined;
+  };
+  const top = [...html.matchAll(/product-top-features__item-label[^>]*>([^<]+)/g)].map((m) => decode(m[1]));
+  const game: Omit<EanGame, 'source'> & { gtin?: string } = { ean: gtin ?? '', name, url, gtin };
+  if (image) game.image = image;
+  const publisher = feature('[ÉE]diteur');
+  if (publisher) game.publisher = publisher;
+  Object.assign(game, parseFeatures(top));
   return game;
 }
 

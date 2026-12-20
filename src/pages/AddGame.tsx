@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { findByEan, fromCatalog, importCsv, isDuplicate, isValidEan, matchCatalogByName, mergeFound, searchCatalog, type CatalogGame, type Game } from '../core';
 import { fileToCover } from '../services/image';
-import { enrichByName, identifyBox, lookupEanOnline, resolveLumoEndpoint } from '../services/lumoClient';
+import { enrichByName, identifyBox, lookupEanOnline, resolveLumoEndpoint, searchOnline, type OnlineHit } from '../services/lumoClient';
 const scanner = () => import('../services/scanner');
 import { catalog, store, useStore } from '../services/store';
 import { ask, Cover, Segment, toast } from '../ui/components';
@@ -101,13 +101,50 @@ export default function AddGame() {
   );
 }
 
-function CatalogSearch({ onPick }: { onPick: (c: CatalogGame) => void }) {
+/** Fiche complète d'un jeu choisi dans la recherche en ligne : catalogue, sinon boutique + IA. */
+async function resolveOnline(hit: OnlineHit, endpoint: string, keepEan?: string): Promise<Resolved> {
+  const known = matchCatalogByName(catalog, hit.name);
+  if (known) return { kind: 'catalog', game: { ...known, ean: keepEan ?? hit.ean ?? known.ean, image: known.image ?? hit.image } };
+  const shop: Partial<Game> = { ...hit, ean: keepEan ?? hit.ean };
+  delete (shop as { url?: string }).url;
+  delete (shop as { source?: string }).source;
+  const [sheet, ai] = await Promise.all([
+    hit.ean ? lookupEanOnline(endpoint, hit.ean).catch(() => null) : Promise.resolve(null),
+    enrichByName(endpoint, hit.name, hit.publisher).catch(() => ({}) as Record<string, unknown>),
+  ]);
+  if (sheet?.publisher) shop.publisher = sheet.publisher;
+  const sure = ((ai as { confidence?: number }).confidence ?? 0) >= 0.5;
+  return { kind: 'prefill', game: mergeFound(shop, sure ? (ai as Record<string, unknown>) : {}), from: hit.source === 'bgg' ? 'BoardGameGeek' : 'Philibert' };
+}
+
+function CatalogSearch({ onPick, endpoint, onOnline }: { onPick: (c: CatalogGame) => void; endpoint: string; onOnline: (h: OnlineHit) => void }) {
   const [q, setQ] = useState('');
+  const [online, setOnline] = useState<OnlineHit[]>([]);
+  const [searching, setSearching] = useState(false);
   const results = searchCatalog(catalog, q, 6);
+
+  // Recherche en ligne (Philibert, puis BoardGameGeek) dès 2 lettres, après une courte pause de frappe.
+  useEffect(() => {
+    const term = q.trim();
+    setOnline([]);
+    if (!endpoint || term.length < 2) return setSearching(false);
+    const ctrl = new AbortController();
+    setSearching(true);
+    const t = setTimeout(() => {
+      searchOnline(endpoint, term, ctrl.signal)
+        .then((items) => setOnline(items.filter((h) => !results.some((r) => matchCatalogByName([r], h.name)))))
+        .catch(() => setOnline([]))
+        .finally(() => !ctrl.signal.aborted && setSearching(false));
+    }, 350);
+    return () => (clearTimeout(t), ctrl.abort());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q, endpoint]);
+
+  const showList = results.length > 0 || online.length > 0 || (searching && q.trim().length >= 2);
   return (
     <div className="search" style={{ position: 'relative' }}>
-      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tapez un nom : Azul, Dixit, Wingspan…" aria-label="Rechercher dans le catalogue" />
-      {results.length > 0 && (
+      <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tapez un nom : Colt Express, Dixit, Skyjo…" aria-label="Rechercher un jeu" />
+      {showList && (
         <div className="glass suggest-list">
           {results.map((r) => (
             <button key={r.id} onClick={() => (onPick(r), setQ(''))}>
@@ -122,6 +159,24 @@ function CatalogSearch({ onPick }: { onPick: (c: CatalogGame) => void }) {
               <span className="tag teal">Ajouter</span>
             </button>
           ))}
+          {online.map((h) => (
+            <button key={h.url ?? h.name} onClick={() => (onOnline(h), setQ(''))}>
+              <span className="row" style={{ flexWrap: 'nowrap' }}>
+                <span style={{ width: 36, flex: 'none' }}>
+                  <Cover game={{ ...h, id: h.url ?? h.name } as Game} />
+                </span>
+                <span>
+                  <b>{h.name}</b>{' '}
+                  <span className="faint">
+                    {h.minPlayers ? `${h.minPlayers}–${h.maxPlayers} j. · ` : ''}
+                    {h.source === 'bgg' ? 'BoardGameGeek' : 'Philibert'}
+                  </span>
+                </span>
+              </span>
+              <span className="tag">Choisir</span>
+            </button>
+          ))}
+          {searching && <p className="faint" style={{ padding: '8px 12px' }}>Recherche chez Philibert…</p>}
         </div>
       )}
     </div>
@@ -132,6 +187,18 @@ function ManualAdd({ draft, endpoint, onPick, onSave, onPrefill }: { draft: Game
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const unknownCode = !!draft?.ean && !draft.name;
+
+  const pickOnline = async (h: OnlineHit) => {
+    setBusy(true);
+    toast(`« ${h.name} » : préparation de la fiche…`);
+    try {
+      const r = await resolveOnline(h, endpoint, draft?.ean || undefined);
+      if (r.kind === 'catalog') return onPick(r.game as CatalogGame);
+      onPrefill({ ...r.game, id: '' });
+    } finally {
+      setBusy(false);
+    }
+  };
 
   /** Pré-remplit la fiche à partir du nom : catalogue intégré, sinon Lumo (IA gratuite). */
   const fill = async () => {
@@ -162,8 +229,9 @@ function ManualAdd({ draft, endpoint, onPick, onSave, onPrefill }: { draft: Game
           </p>
         )}
         <h3>⚡ Ajout express</h3>
-        <p className="faint">Cherchez dans le catalogue intégré : fiche complète (joueurs, durée, complexité, catégories) en un clic.</p>
-        <CatalogSearch onPick={onPick} />
+        <p className="faint">{endpoint ? 'Cherchez parmi tous les jeux vendus chez Philibert (et BoardGameGeek) : la fiche se remplit toute seule.' : 'Cherchez dans le catalogue intégré : fiche complète en un clic.'}</p>
+        <CatalogSearch onPick={onPick} endpoint={endpoint} onOnline={(h) => void pickOnline(h)} />
+        {busy && <p className="faint">Lumo prépare la fiche…</p>}
         <h3>✨ Jeu absent du catalogue ?</h3>
         <form
           className="row"
