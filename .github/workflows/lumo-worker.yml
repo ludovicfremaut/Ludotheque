@@ -57,3 +57,19 @@ jobs:
             -d '{"messages":[{"role":"user","content":"Quelles nouveautés me conseilles-tu d acheter chez Philibert ?"}],"collection":[{"n":"Azul","p":"2-4","d":45,"w":1.8,"c":["Abstrait"]}]}' \
             | tee /tmp/chat.json; echo
           grep -q '"text"' /tmp/chat.json
+      - name: Test de fumée (photo de boîte)
+        if: steps.token.outputs.ok == 'true'
+        env:
+          URL: https://ludotheque-lumo.fremaut.workers.dev
+          ORIGIN: https://ludovicfremaut.github.io
+        run: |
+          UA="LudothequeLumoCI/1.0 (github.com/ludovicfremaut/Ludotheque)"
+          for title in "Carcassonne_(jeu)" "Les_Aventuriers_du_rail" "Dixit_(jeu)" "Catan"; do
+            img=$(curl -fsS -A "$UA" "https://fr.wikipedia.org/w/api.php?action=query&titles=$title&prop=pageimages&pithumbsize=800&format=json" | jq -r '.query.pages[].thumbnail.source // empty')
+            echo "== $title : $img"
+            [ -z "$img" ] && continue
+            curl -fsSL -A "$UA" "$img" -o /tmp/box.img || continue
+            mime=$(file -b --mime-type /tmp/box.img)
+            printf '{"image":"data:%s;base64,%s"}' "$mime" "$(base64 -w0 /tmp/box.img)" > /tmp/req.json
+            curl -sS -X POST "$URL/identify" -H "Origin: $ORIGIN" -H 'Content-Type: application/json' --data-binary @/tmp/req.json; echo
+          done

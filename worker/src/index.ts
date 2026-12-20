@@ -12,7 +12,7 @@
  */
 
 import { eanHints, lookupEan } from './ean';
-import { searchGames } from './search';
+import { searchGames, slug } from './search';
 
 interface Env {
   AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
@@ -23,6 +23,9 @@ interface Env {
 
 /** Gemma 4 : disponible sur l'offre gratuite, multimodal (texte + image). */
 const MODEL = '@cf/google/gemma-4-26b-a4b-it';
+/** Modèle utilisé pour reconnaître les boîtes en photo. */
+const VISION_MODEL = MODEL;
+const FALLBACK_VISION_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 
 const PHILIBERT = 'https://www.philibertnet.com';
 /** Pages lues : nouveautés (2 pages) et jeux à venir. */
@@ -181,6 +184,9 @@ async function chat(req: Request, env: Env, ctx: ExecutionContext) {
   return text ? { text } : { text: "Je n'ai pas de réponse pour l'instant, réessayez.", debug: JSON.stringify(out).slice(0, 400) };
 }
 
+/** Modèles de vision gratuits comparables (le paramètre `model` sert aux tests). */
+const VISION_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-4-scout-17b-16e-instruct', '@cf/mistralai/mistral-small-3.1-24b-instruct', '@cf/thinkingmachines/inkling-2-small'];
+
 const FICHE = `{"name": string, "confidence": nombre entre 0 et 1, "year": entier, "publisher": string, "minPlayers": entier, "maxPlayers": entier,
 "minDuration": minutes, "maxDuration": minutes, "age": entier, "complexity": nombre de 1 à 5, "categories": [string], "mechanics": [string], "description": "une phrase"}`;
 
@@ -208,10 +214,43 @@ Si tu ne connais pas ce jeu, mets confidence à 0 et n'invente rien.`,
   return typeof game.name === 'string' ? game : { name: n, confidence: 0 };
 }
 
-async function identify(req: Request, env: Env) {
-  const { image } = (await req.json()) as { image?: string };
-  if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 4_000_000) return null;
-  const out = await env.AI.run(MODEL, {
+async function identify(req: Request, env: Env, ctx?: ExecutionContext) {
+  const { image, model } = (await req.json()) as { image?: string; model?: string };
+  if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 6_000_000) return null;
+  if (model && VISION_MODELS.includes(model)) return identifyWith(env, model, image!);
+  let game = await identifyWith(env, VISION_MODEL, image!);
+  if (!game.name) {
+    // Second avis : un autre modèle gratuit. Moins fiable, donc confiance plafonnée (fiche à vérifier).
+    const second = await identifyWith(env, FALLBACK_VISION_MODEL, image!).catch(() => null);
+    if (second?.name) game = { ...second, confidence: Math.min(Number(second.confidence) || 0, 0.5) };
+  }
+  return game.name ? withCover(game, env, ctx) : game;
+}
+
+/** Remplace la photo prise par l'utilisateur par la vraie jaquette (Philibert, sinon BoardGameGeek). */
+async function withCover(game: Record<string, unknown>, env: Env, ctx?: ExecutionContext) {
+  const name = String(game.name);
+  const hits = await searchGames(name, env, ctx, 5).catch(() => []);
+  const want = slug(name);
+  const hit = hits.find((h) => h.image && (slug(h.name) === want || slug(h.name).startsWith(want) || want.startsWith(slug(h.name))));
+  if (!hit) return game;
+  return {
+    ...game,
+    image: hit.image,
+    ean: game.ean ?? hit.ean,
+    url: hit.url,
+    year: game.year ?? hit.year,
+    minPlayers: game.minPlayers ?? hit.minPlayers,
+    maxPlayers: game.maxPlayers ?? hit.maxPlayers,
+    minDuration: game.minDuration ?? hit.minDuration,
+    maxDuration: game.maxDuration ?? hit.maxDuration,
+    age: game.age ?? hit.age,
+    coverFrom: hit.source,
+  };
+}
+
+async function identifyWith(env: Env, visionModel: string, image: string): Promise<Record<string, unknown>> {
+  const out = await env.AI.run(visionModel, {
     messages: [
       {
         role: 'user',
@@ -219,7 +258,9 @@ async function identify(req: Request, env: Env) {
           { type: 'image_url', image_url: { url: image } },
           {
             type: 'text',
-            text: `Identifie ce jeu de société à partir de la photo de sa boîte. Réponds UNIQUEMENT avec un objet JSON, en français :
+            text: `Identifie ce jeu de société à partir de la photo de sa boîte (ou de son matériel).
+Lis d'abord le titre écrit sur la boîte : c'est l'indice le plus fiable, même si la photo est de biais, floue ou mal éclairée.
+Donne le nom tel qu'il est vendu en France. Réponds UNIQUEMENT avec un objet JSON, en français :
 {"name": string, "confidence": nombre entre 0 et 1, "year": entier, "publisher": string, "minPlayers": entier, "maxPlayers": entier,
 "minDuration": minutes, "maxDuration": minutes, "age": entier, "complexity": nombre de 1 à 5, "categories": [string], "mechanics": [string], "description": "une phrase"}
 Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le jeu, mets confidence à 0.`,
@@ -229,10 +270,12 @@ Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le
     ],
     max_tokens: 1000,
     temperature: 0.1,
-    chat_template_kwargs: { enable_thinking: false },
+    ...(visionModel.includes('gemma') ? { chat_template_kwargs: { enable_thinking: false } } : {}),
   });
   const game = parseJsonLoose(textOf(out));
-  return typeof game.name === 'string' ? game : { name: '', confidence: 0 };
+  if (typeof game.name === 'string' && game.name) return game;
+  console.warn('Identification vide', JSON.stringify(out).slice(0, 800));
+  return { name: '', confidence: 0, debug: JSON.stringify(out).slice(0, 600) };
 }
 
 export default {
@@ -269,7 +312,7 @@ export default {
         return game ? json({ game }, headers) : json({ error: 'Nom manquant' }, headers, 400);
       }
       if (path.endsWith('/identify')) {
-        const game = await identify(req, env);
+        const game = await identify(req, env, ctx);
         return game ? json({ game }, headers) : json({ error: 'Image invalide' }, headers, 400);
       }
       return json({ error: 'Route inconnue' }, headers, 404);
@@ -277,7 +320,8 @@ export default {
       const msg = String((e as Error)?.message ?? e);
       if (/4006|neuron|quota|limit|429|3040|capacity/i.test(msg))
         return json({ error: 'Lumo a atteint son quota gratuit du jour, réessayez demain.' }, headers, 429);
-      return json({ error: 'Lumo a rencontré une erreur, réessayez dans un instant.' }, headers, 502);
+      console.error('Erreur Lumo', msg);
+      return json({ error: 'Lumo a rencontré une erreur, réessayez dans un instant.', detail: msg.slice(0, 300) }, headers, 502);
     }
   },
 };
