@@ -12,7 +12,7 @@
  */
 
 import { eanHints, lookupEan } from './ean';
-import { searchGames, slug } from './search';
+import { rank, searchGames, slug } from './search';
 
 interface Env {
   AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
@@ -252,7 +252,7 @@ export function pickExact<T extends { name: string }>(hits: T[], read: string, m
   const want = slug(modelName);
   const exactName = hits.find((h) => slug(h.name) === want);
   if (exactName && contained.length <= 1) return { exact: exactName, candidates: [] };
-  return { candidates: hits.slice(0, 6) };
+  return { candidates: hits.slice(0, 8) };
 }
 
 /** Remplace la photo par la jaquette officielle du produit exact (Philibert, sinon BoardGameGeek), ou propose des candidats. */
@@ -260,9 +260,12 @@ async function resolveExact(game: Record<string, unknown>, env: Env, ctx?: Execu
   const name = String(game.name);
   const title = typeof game.title === 'string' ? game.title : '';
   const read = [game.text, title, name].filter((x) => typeof x === 'string').join(' ');
-  const queries = [...new Set([name, title].filter((q) => q && q.length > 1))];
+  // Requêtes : nom et titre lus, puis le cœur du nom (« Catan » pour « Catan le jeu de base ») pour que le jeu de base,
+  // ses éditions et ses extensions figurent tous parmi les candidats.
+  const core = keyWords(name).slice(0, 2).join(' ');
+  const queries = [...new Set([name, title, core].filter((q) => q && q.length > 1))];
   const lists = await Promise.all(queries.map((q) => searchGames(q, env, ctx, 12).catch(() => [])));
-  const hits = [...new Map(lists.flat().map((h) => [h.url ?? h.name, h])).values()];
+  const hits = rank([...new Map(lists.flat().map((h) => [h.url ?? h.name, h])).values()], name);
   const { exact, candidates } = pickExact(hits, read, name);
   const { text: _t, title: _ti, ...rest } = game;
   if (!exact) {

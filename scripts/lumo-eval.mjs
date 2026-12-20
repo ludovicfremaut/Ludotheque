@@ -4,7 +4,7 @@ const WORKER = `${process.env.LUMO_URL || 'https://ludotheque-lumo.fremaut.worke
 const UA = 'Mozilla/5.0 (compatible; LudothequeLumoCI/1.0)';
 const MODELS = (process.env.MODELS || 'default').split(',');
 // Paires piégeuses : jeu de base, édition, extension. Le produit attendu est le 1er résultat Philibert de la requête.
-const GAMES = (process.env.GAMES || ['Super Colt Express', 'Colt Express', 'Dixit Odyssey', 'Dixit', '7 Wonders Duel', '7 Wonders', "Azul Pavillon d'été", 'Azul', 'Catane Marins', 'Catane', 'Unlock! Escape Adventures', 'Les Aventuriers du Rail Europe', 'Les Aventuriers du Rail', 'Codenames Duo', 'Codenames', 'Skyjo Action', 'Skyjo', 'Wingspan', 'Ark Nova', 'Splendor Duel'].join('|')).split('|');
+const GAMES = (process.env.GAMES || ['Colt Express', 'Colt Express Big Box', 'Dixit Odyssey', 'Dixit', '7 Wonders Duel', '7 Wonders', "Azul Pavillon d'été", 'Azul', 'Catane Marins', 'Catane', 'Unlock! Escape Adventures', 'Les Aventuriers du Rail Europe', 'Les Aventuriers du Rail', 'Codenames Duo', 'Codenames', 'Skyjo Action', 'Skyjo', 'Wingspan', 'Ark Nova', 'Splendor Duel'].join('|')).split('|');
 
 async function boxImage(name) {
   const html = await (await fetch(`https://www.philibertnet.com/fr/recherche?search_query=${encodeURIComponent(name)}`, { headers: { 'User-Agent': UA, 'Accept-Language': 'fr-FR' } })).text();
