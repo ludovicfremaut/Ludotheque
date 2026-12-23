@@ -14,8 +14,13 @@ class LudothequeViewController: CAPBridgeViewController {
     #if DEBUG
     /// Vérification automatique dans le simulateur : scripts/app-check-ios.sh. Absent de la version des stores.
     private func check(_ script: String) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
-            self?.webView?.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            // La page de l'app doit être chargée : le premier démarrage du simulateur est lent.
+            guard let web = self?.webView, web.url?.scheme == "capacitor", !web.isLoading else {
+                self?.check(script)
+                return
+            }
+            web.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { result in
                 var report: String
                 switch result {
                 case .success(let value):

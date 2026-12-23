@@ -49,6 +49,14 @@ await until('réponse de Lumo', () => has(/20 jeux, /));
 location.hash = '#/reglages';
 await until('réglages IA', () => has(/L’IA de Lumo/));
 
+// Aucun écran ne déborde sur le côté.
+for (const page of ['', 'tirage', 'ce-soir', 'collection', 'ajouter', 'stats', 'lumo', 'reglages']) {
+  location.hash = `#/${page}`;
+  await new Promise((r) => setTimeout(r, 500));
+  const { scrollWidth, clientWidth } = document.documentElement;
+  if (scrollWidth > clientWidth) throw new Error(`L'écran « ${page} » déborde : ${scrollWidth} > ${clientWidth}`);
+}
+
 // Le service de recherche accepte l'app.
 const news = await fetch('https://ludotheque-lumo.fremaut.workers.dev/news');
 report.news = news.status;
