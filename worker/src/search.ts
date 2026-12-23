@@ -70,6 +70,22 @@ export function rank<T extends { name: string }>(hits: T[], q: string): T[] {
     .map(([h]) => h);
 }
 
+/** Racine tolérante d'un mot : sans « e », « s » ou « x » final (labyrinthe → labyrinth). */
+export const fuzzyRoot = (w: string) => (w.length > 4 ? w.replace(/(?:es|e|s|x)$/, '') : w);
+
+/** Autres écritures à essayer quand la recherche exacte ne donne rien de proche (3 au plus). */
+export function variants(q: string): string[] {
+  const base = slug(q);
+  const words = base.split(' ').filter(Boolean);
+  const out = new Set<string>();
+  out.add(base); // sans accents ni ponctuation
+  out.add(words.map(fuzzyRoot).join(' ')); // labyrinthe → labyrinth
+  out.add(words.map((w) => (w.length > 4 && !/[esx]$/.test(w) ? `${w}e` : w)).join(' ')); // labyrinth → labyrinthe
+  if (words.length > 1) out.add([...words].sort((a, b) => b.length - a.length)[0]); // le mot le plus parlant seul
+  out.delete(q.toLowerCase().trim());
+  return [...out].filter((v) => v.length >= 2).slice(0, 3);
+}
+
 /** Cartes produit d'une page de résultats Philibert. */
 export function parsePhilibertSearch(html: string): SearchHit[] {
   const titles = [...html.matchAll(/<a[^>]*class="[^"]*product-card__title[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)];
@@ -134,13 +150,24 @@ export async function searchGames(raw: string, env: { BGG_TOKEN?: string }, ctx?
   const q = raw.trim().slice(0, 80);
   if (q.length < 2) return [];
   const cache = (caches as unknown as { default: Cache }).default;
-  const key = new Request(`https://lumo.cache/search-v1/${limit}${bgg ? '' : 'n'}/${encodeURIComponent(slug(q))}`);
+  const key = new Request(`https://lumo.cache/search-v2/${limit}${bgg ? '' : 'n'}/${encodeURIComponent(slug(q))}`);
   const hit = await cache.match(key);
   if (hit) return (await hit.json()) as SearchHit[];
 
+  const isClose = (h: SearchHit) => {
+    const n = slug(h.name);
+    return n.includes(slug(q)) || slug(q).split(' ').every((w) => n.includes(fuzzyRoot(w)));
+  };
   let hits = rank(await fromPhilibert(q).catch(() => []), q);
+  // Orthographes proches : sans accents, singulier/pluriel, « Labyrinthe »/« Labyrinth », mot en trop.
+  if (!hits.some(isClose)) {
+    const extra = await Promise.all(variants(q).map((v) => fromPhilibert(v).catch(() => [])));
+    const seen = new Set(hits.map((h) => h.url));
+    for (const h of extra.flat()) if (!seen.has(h.url)) (seen.add(h.url), hits.push(h));
+    hits = rank(hits, q);
+  }
   // Repli BoardGameGeek quand Philibert ne propose rien de proche.
-  const close = hits.filter((h) => slug(h.name).includes(slug(q)) || slug(q).split(' ').every((w) => slug(h.name).includes(w)));
+  const close = hits.filter(isClose);
   if (!close.length && bgg) {
     const bgg = rank(await fromBgg(q, env.BGG_TOKEN).catch(() => []), q);
     hits = [...hits.slice(0, 4), ...bgg.slice(0, 6)];

@@ -30,12 +30,14 @@ async function resolveEan(code: string, endpoint: string, onStep: (s: string) =>
     try {
       const r = await lookupEanFull(endpoint, ean);
       found = r.game;
-      if (r.suggestions?.length) hints = { publisher: r.publisher, suggestions: r.suggestions };
+      hints = { publisher: r.suggestions?.length ? r.publisher : undefined, suggestions: r.suggestions ?? [], tried: r.tried };
     } catch {
+      hints = { suggestions: [], tried: [{ source: 'lumo', status: 'down' }] };
       /* Lumo injoignable : on tente la base publique directement */
     }
   }
-  if (!found) {
+  // Base publique interrogée directement seulement si Lumo n'a pas pu le faire.
+  if (!found && (!endpoint || hints?.tried?.[0]?.source === 'lumo')) {
     const online = await (await scanner()).lookupEan(ean);
     if (online) found = { name: online.title, publisher: online.brand, image: online.image, source: 'upcitemdb' };
   }
@@ -134,30 +136,56 @@ async function resolveOnline(hit: OnlineHit, endpoint: string, keepEan?: string)
   return { kind: 'prefill', game: mergeFound(shop, sure ? (ai as Record<string, unknown>) : {}), from: hit.source === 'bgg' ? 'BoardGameGeek' : 'Philibert' };
 }
 
+const SOURCE_LABEL: Record<string, string> = { philibert: 'Philibert', upcitemdb: 'UPCitemdb', openproductsfacts: 'Open Products Facts', lumo: 'Serveur Lumo' };
+const STATUS_LABEL = { found: 'trouvé', absent: 'absent', down: 'indisponible pour le moment' } as const;
+
+/** Explique un code-barres non trouvé : ce que chaque source a répondu. */
+export function EanDiagnostic({ ean, tried }: { ean: string; tried?: EanHints['tried'] }) {
+  const down = tried?.some((t) => t.status === 'down');
+  return (
+    <div className="stack" style={{ gap: 4 }}>
+      <p className="faint" style={{ margin: 0 }}>
+        ✓ Code <b>{ean}</b> bien lu (clé de contrôle correcte). Catalogue intégré : absent
+        {tried?.map((t) => ` · ${SOURCE_LABEL[t.source] ?? t.source} : ${STATUS_LABEL[t.status]}`).join('')}.
+      </p>
+      <p className="faint" style={{ margin: 0 }}>
+        {down
+          ? 'Une source n’a pas répondu : réessayez dans quelques minutes, ou cherchez le jeu par son nom.'
+          : 'Ce code n’est référencé nulle part en ligne (édition récente, exclusive ou étrangère) : cherchez le jeu par son nom, le code sera gardé sur la fiche.'}
+      </p>
+    </div>
+  );
+}
+
 function CatalogSearch({ onPick, endpoint, onOnline }: { onPick: (c: CatalogGame) => void; endpoint: string; onOnline: (h: OnlineHit) => void }) {
   const [q, setQ] = useState('');
   const [online, setOnline] = useState<OnlineHit[]>([]);
   const [searching, setSearching] = useState(false);
+  const [outcome, setOutcome] = useState<'' | 'empty' | 'error'>('');
   const results = searchCatalog(catalog, q, 6);
 
   // Recherche en ligne (Philibert, puis BoardGameGeek) dès 2 lettres, après une courte pause de frappe.
   useEffect(() => {
     const term = q.trim();
     setOnline([]);
+    setOutcome('');
     if (!endpoint || term.length < 2) return setSearching(false);
     const ctrl = new AbortController();
     setSearching(true);
     const t = setTimeout(() => {
       searchOnline(endpoint, term, ctrl.signal)
-        .then((items) => setOnline(items.filter((h) => !results.some((r) => matchCatalogByName([r], h.name)))))
-        .catch(() => setOnline([]))
+        .then((items) => {
+          setOnline(items.filter((h) => !results.some((r) => matchCatalogByName([r], h.name))));
+          setOutcome(items.length ? '' : 'empty');
+        })
+        .catch(() => !ctrl.signal.aborted && (setOnline([]), setOutcome('error')))
         .finally(() => !ctrl.signal.aborted && setSearching(false));
-    }, 350);
+    }, 250);
     return () => (clearTimeout(t), ctrl.abort());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, endpoint]);
 
-  const showList = results.length > 0 || online.length > 0 || (searching && q.trim().length >= 2);
+  const showList = results.length > 0 || online.length > 0 || (q.trim().length >= 2 && (searching || !!outcome));
   return (
     <div className="search" style={{ position: 'relative' }}>
       <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tapez un nom : Colt Express, Dixit, Skyjo…" aria-label="Rechercher un jeu" />
@@ -194,6 +222,10 @@ function CatalogSearch({ onPick, endpoint, onOnline }: { onPick: (c: CatalogGame
             </button>
           ))}
           {searching && <p className="faint" style={{ padding: '8px 12px' }}>Recherche chez Philibert…</p>}
+          {!searching && outcome === 'empty' && !results.length && (
+            <p className="faint" style={{ padding: '8px 12px' }}>Aucun jeu « {q.trim()} » chez Philibert ni sur BoardGameGeek. Essayez un seul mot du titre, ou son nom anglais.</p>
+          )}
+          {!searching && outcome === 'error' && <p className="faint" style={{ padding: '8px 12px' }}>Recherche en ligne indisponible (réseau ou serveur) : réessayez dans un instant.</p>}
         </div>
       )}
     </div>
@@ -296,13 +328,23 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
   const [active, setActive] = useState(false);
   const [status, setStatus] = useState('');
   const [manual, setManual] = useState('');
+  const [tip, setTip] = useState('');
   const stopRef = useRef<() => void>(undefined);
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const clearTimers = () => (timers.current.forEach(clearTimeout), (timers.current = []));
+  const stop = () => {
+    clearTimers();
+    setTip('');
+    stopRef.current?.();
+    stopRef.current = undefined;
+    setActive(false);
+  };
 
   const handle = async (code: string) => {
-    stopRef.current?.();
-    setActive(false);
+    stop();
     const ean = code.replace(/\D/g, '');
-    setStatus(`Code ${ean} détecté…`);
+    navigator.vibrate?.(60);
+    setStatus(`✓ Code ${ean} lu. Recherche dans le catalogue…`);
     const r = await resolveEan(ean, endpoint, setStatus);
     if (!mounted.current) return;
     setStatus('');
@@ -320,6 +362,7 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
     mounted.current = true;
     return () => {
       mounted.current = false;
+      clearTimers();
       stopRef.current?.();
     };
   }, []);
@@ -328,13 +371,32 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
     if (!navigator.mediaDevices?.getUserMedia) return setStatus('Caméra indisponible sur cet appareil. Saisissez le code ci-dessous.');
     try {
       setActive(true);
-      setStatus('Visez le code-barres au dos de la boîte');
-      const stop = await (await scanner()).startScan(video.current!, handle);
-      stopRef.current = stop;
-      if (!mounted.current) stop(); // écran quitté pendant la demande d'autorisation
-    } catch {
-      setActive(false);
-      setStatus('Accès caméra refusé. Autorisez-le ou saisissez le code.');
+      setTip('');
+      setStatus('Ouverture de la caméra…');
+      let lastMisread = 0;
+      const halt = await (await scanner()).startScan(video.current!, handle, () => {
+        // Code aperçu mais flou : on le dit, sans inonder l'écran.
+        if (Date.now() - lastMisread < 2500) return;
+        lastMisread = Date.now();
+        setTip('Code aperçu mais flou : tenez la boîte immobile, à 15–20 cm, sans reflet sur les barres.');
+      });
+      stopRef.current = halt;
+      if (!mounted.current) return halt(); // écran quitté pendant la demande d'autorisation
+      setStatus('Caméra active : placez le code-barres dans le cadre, bien à plat.');
+      timers.current.push(
+        setTimeout(() => setTip((t) => t || 'Toujours rien : rapprochez ou éloignez un peu la boîte, et éclairez-la (le flash du téléphone aide).'), 8000),
+        setTimeout(() => setTip('La caméra n’arrive pas à lire ce code. Tapez les chiffres imprimés sous les barres, à droite : c’est aussi fiable.'), 20000),
+      );
+    } catch (e) {
+      stop();
+      const name = (e as { name?: string })?.name;
+      setStatus(
+        name === 'NotAllowedError'
+          ? 'Accès à la caméra refusé : autorisez-le dans les réglages du téléphone, ou tapez le code ci-dessous.'
+          : name === 'NotFoundError'
+            ? 'Aucune caméra trouvée sur cet appareil : tapez le code ci-dessous.'
+            : 'La caméra n’a pas pu démarrer (déjà utilisée par une autre app ?). Réessayez ou tapez le code ci-dessous.',
+      );
     }
   };
 
@@ -351,11 +413,12 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
           </button>
         )}
         {active && (
-          <button className="btn" onClick={() => (stopRef.current?.(), setActive(false))}>
+          <button className="btn" onClick={() => (stop(), setStatus(''))}>
             Arrêter
           </button>
         )}
         {status && <p className="faint">{status}</p>}
+        {tip && <p style={{ margin: 0 }}>💡 {tip}</p>}
       </section>
       <section className="glass card stack">
         <h3>Ou tapez le code EAN</h3>
@@ -363,7 +426,9 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
           className="row"
           onSubmit={(e) => {
             e.preventDefault();
-            if (!isValidEan(manual)) return toast('Ce code ne semble pas valide (13 chiffres)');
+            const d = manual.replace(/\D/g, '');
+            if (![8, 12, 13].includes(d.length)) return toast(`Il faut 13 chiffres (vous en avez tapé ${d.length})`);
+            if (!isValidEan(d)) return toast('Un chiffre semble faux : le dernier chiffre (clé de contrôle) ne correspond pas. Vérifiez la saisie.');
             void handle(manual);
           }}
         >
