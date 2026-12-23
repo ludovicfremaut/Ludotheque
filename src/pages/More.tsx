@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { collectionStats, exportCsv, lastMonths, localDay, plural } from '../core';
 import { download } from '../services/image';
 import { store, useStore, type State } from '../services/store';
-import { DEFAULT_LUMO_ENDPOINT, resolveLumoEndpoint } from '../services/lumoClient';
+import { isNative, PRIVACY_URL, SUPPORT_URL } from '../services/native';
+import AiSettings from '../ui/AiSettings';
 import { ask, Cover, Empty, GameCard, GameRow, toast } from '../ui/components';
 import { Pager, Shelf, useIsMobile, usePaged } from '../ui/paging';
 
@@ -239,20 +240,9 @@ export function Settings() {
   const settings = useStore((s) => s.settings);
   const state = useStore((s) => s);
   const [name, setName] = useState(settings.playerName);
-  const [endpoint, setEndpoint] = useState(settings.lumoEndpoint);
-  const [testing, setTesting] = useState('');
   const file = useRef<HTMLInputElement>(null);
 
-  const test = async () => {
-    setTesting('Test en cours…');
-    try {
-      const r = await fetch(resolveLumoEndpoint(endpoint).replace(/\/$/, ''), { method: 'GET' });
-      const d = await r.json();
-      setTesting(d?.name === 'Lumo' ? '✅ Lumo répond' : '⚠️ Réponse inattendue');
-    } catch {
-      setTesting('❌ Injoignable');
-    }
-  };
+  const save = (name: string, content: string, type: string) => download(name, content, type).catch(() => toast('Export impossible, réessayez'));
 
   return (
     <div className="stack" style={{ gap: 20 }}>
@@ -271,42 +261,19 @@ export function Settings() {
           <input className="input" defaultValue={settings.friends.join(', ')} onBlur={(e) => store.updateSettings({ friends: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
         </label>
       </section>
-      <section className="glass card stack">
-        <h3>🔮 Lumo IA (gratuite)</h3>
-        <p className="faint">
-          {DEFAULT_LUMO_ENDPOINT ? 'Lumo est branché par défaut sur son IA gratuite (Cloudflare Workers AI) : nouveautés Philibert en direct et reconnaissance des boîtes en photo. Laissez le champ vide pour garder ce service, ou collez l’adresse de votre propre Worker.' : 'Sans réglage, Lumo fonctionne hors ligne. Pour les nouveautés Philibert en direct et la reconnaissance des boîtes en photo, déployez le Worker gratuit fourni (dossier worker/, Cloudflare Workers AI, aucune clé API) et collez son adresse ici.'}
-        </p>
-        <div className="row" style={{ flexWrap: 'nowrap' }}>
-          <input className="input" placeholder={DEFAULT_LUMO_ENDPOINT || 'https://ludotheque-lumo.votre-compte.workers.dev'} value={endpoint} onChange={(e) => setEndpoint(e.target.value)} />
-          <button
-            className="btn primary"
-            onClick={() => {
-              store.updateSettings({ lumoEndpoint: endpoint.trim() });
-              toast(endpoint.trim() ? 'Lumo connecté' : DEFAULT_LUMO_ENDPOINT ? 'Lumo utilise le service par défaut' : 'Lumo repasse hors ligne');
-            }}
-          >
-            Enregistrer
-          </button>
-        </div>
-        {resolveLumoEndpoint(endpoint) && (
-          <button className="btn sm" style={{ width: 'fit-content' }} onClick={test}>
-            Tester la connexion
-          </button>
-        )}
-        {testing && <p className="faint">{testing}</p>}
-      </section>
+      <AiSettings />
       <section className="glass card stack">
         <h3>Sauvegarde & export</h3>
-        <p className="faint">Vos données sont stockées uniquement sur cet appareil. Exportez-les régulièrement.</p>
+        <p className="faint">{isNative ? 'Vos données sont sur cet appareil et suivent sa sauvegarde automatique (iCloud ou Google) si elle est activée. Exportez-les de temps en temps.' : 'Vos données sont stockées uniquement sur cet appareil. Exportez-les régulièrement.'}</p>
         <div className="row">
-          <button className="btn" onClick={() => download(`ludotheque-${localDay()}.csv`, exportCsv(state.games), 'text/csv;charset=utf-8')}>
+          <button className="btn" onClick={() => save(`ludotheque-${localDay()}.csv`, exportCsv(state.games), 'text/csv;charset=utf-8')}>
             📄 Exporter en CSV
           </button>
           <button
             className="btn"
             onClick={() => {
               const { ready: _r, ...data } = state as State;
-              download(`ludotheque-sauvegarde-${localDay()}.json`, JSON.stringify(data, null, 1), 'application/json');
+              void save(`ludotheque-sauvegarde-${localDay()}.json`, JSON.stringify(data, null, 1), 'application/json');
             }}
           >
             💾 Sauvegarde complète (JSON)
@@ -346,6 +313,18 @@ export function Settings() {
           <button className="btn danger" onClick={async () => { if (await ask('Tout effacer ? Cette action est irréversible.')) { store.replaceAll({}); toast('Ludothèque vidée'); } }}>
             🗑 Tout effacer
           </button>
+        </div>
+      </section>
+      <section className="glass card stack">
+        <h3>À propos</h3>
+        <p className="faint">Ludothèque {__APP_VERSION__}, par letempsdunsite.</p>
+        <div className="row">
+          <a className="btn" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+            🔒 Confidentialité
+          </a>
+          <a className="btn" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
+            💬 Assistance
+          </a>
         </div>
       </section>
     </div>

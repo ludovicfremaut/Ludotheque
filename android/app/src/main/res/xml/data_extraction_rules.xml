@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seule la ludothèque est sauvegardée : la clé d'une IA personnelle reste sur l'appareil. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="ludotheque-v2.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="ludotheque-v2.json" />
+    </device-transfer>
+</data-extraction-rules>

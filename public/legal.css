@@ -1,0 +1,9 @@
+:root { color-scheme: dark; }
+body { margin: 0; background: #070b1d; color: #e7e9f7; font: 17px/1.65 system-ui, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 40px 20px 80px; }
+h1 { font-size: 2rem; line-height: 1.2; }
+h2 { font-size: 1.25rem; margin-top: 2.2em; }
+a { color: #a5b4fc; }
+.date { color: #a3a9c9; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid #262d52; }

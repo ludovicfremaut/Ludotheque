@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seule la ludothèque est sauvegardée : la clé d'une IA personnelle reste sur l'appareil. -->
+<full-backup-content>
+    <include domain="file" path="ludotheque-v2.json" />
+</full-backup-content>

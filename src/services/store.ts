@@ -2,12 +2,13 @@ import { useSyncExternalStore } from 'react';
 import catalogJson from '../data/catalog.json';
 import { fromCatalog, uid } from '../core';
 import type { CatalogGame, Game, Loan, Play } from '../core';
-import { idbStorage, type StorageAdapter } from './storage';
+import { appStorage, type StorageAdapter } from './storage';
 
 export interface Settings {
   playerName: string;
   friends: string[];
-  lumoEndpoint: string;
+  /** Version web : accord pour envoyer des données à Lumo IA (absent : pas encore demandé). */
+  aiConsent?: boolean;
   onboarded: boolean;
 }
 
@@ -20,7 +21,7 @@ export interface State {
 }
 
 const KEY = 'ludotheque:v2';
-const defaultSettings: Settings = { playerName: '', friends: [], lumoEndpoint: '', onboarded: false };
+const defaultSettings: Settings = { playerName: '', friends: [], onboarded: false };
 
 export const catalog = catalogJson as CatalogGame[];
 
@@ -40,7 +41,7 @@ class Store {
     this.set({ ready: true }, false);
     // Écrit tout de suite quand l'app passe en arrière-plan (iPhone peut la fermer sans prévenir).
     addEventListener('pagehide', this.flush);
-    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.flush());
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && (this.flush(), this.storage.flush?.()));
     // Demande au navigateur de ne pas purger la ludothèque.
     if (this.state.games.length) void navigator.storage?.persist?.().catch(() => undefined);
   }
@@ -131,7 +132,7 @@ class Store {
   }
 }
 
-export const store = new Store(idbStorage);
+export const store = new Store(appStorage);
 
 export function useStore<T>(selector: (s: State) => T): T {
   return useSyncExternalStore(store.subscribe, () => selector(store.get()));

@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import releasesJson from '../data/releases.json';
 import { atHome, buyLinks, durationLabel, plural, playersLabel, uid, slugify, collectionStats, describeCriteria, draw, fold, parseQuery, suggest, daysSince, lastPlayed, type Game, type Loan, type Play, type Release } from '../core';
-import { askLumo, fetchNews, resolveLumoEndpoint, type ChatMessage, type OnlineHit } from '../services/lumoClient';
+import { chat, useAi } from '../services/ai';
+import { ConsentError } from '../services/consent';
+import { fetchNews, LUMO_ENDPOINT, reportAnswer, type ChatMessage, type OnlineHit } from '../services/lumoClient';
 import { useSession } from '../services/session';
 import { store, useStore } from '../services/store';
-import { Cover, MiniMarkdown, toast } from '../ui/components';
+import { ask, Cover, MiniMarkdown, toast } from '../ui/components';
 import { Pager, usePaged } from '../ui/paging';
 
 const releases = releasesJson as Release[];
@@ -81,7 +83,8 @@ export default function Lumo() {
   const games = useStore((s) => s.games);
   const plays = useStore((s) => s.plays);
   const loans = useStore((s) => s.loans);
-  const endpoint = resolveLumoEndpoint(useStore((s) => s.settings.lumoEndpoint));
+  const endpoint = LUMO_ENDPOINT;
+  const { engine } = useAi();
   const [messages, setMessages] = useSession<ChatMessage[]>('lumo:messages', [
     { role: 'assistant', content: 'Bonsoir, je suis **Lumo** 🔮, votre compagnon de table. Dites-moi combien vous êtes, le temps dont vous disposez, ou demandez-moi les nouveautés à acheter.' },
   ]);
@@ -108,15 +111,33 @@ export default function Lumo() {
     setMessages(next);
     setInput('');
     setBusy(true);
-    let reply: string;
+    let reply: string | null = null;
+    let note = '';
     try {
-      reply = endpoint ? await askLumo(endpoint, next.slice(1), games) : offlineAnswer(text, games, plays, loans);
-    } catch {
-      reply = `${offlineAnswer(text, games, plays, loans)}\n\n(Mode hors ligne : le service IA ne répond pas.)`;
+      reply = await chat(next.slice(1), { games, plays, loans });
+    } catch (e) {
+      // Pas d'accord, plus de quota ou pas de réseau : le moteur intégré répond toujours.
+      const why = (e as Error).message;
+      note = e instanceof ConsentError ? 'Réponse sans IA. Vous pouvez l’activer dans les Réglages.' : /demain|patientez|Clé|compte|service IA/.test(why) ? why : 'Réponse sans IA : elle est injoignable pour l’instant.';
     }
-    await new Promise((r) => setTimeout(r, endpoint ? 0 : 450));
-    setMessages((m) => [...m, { role: 'assistant', content: reply }]);
+    const ai = reply !== null;
+    if (reply === null) {
+      reply = offlineAnswer(text, games, plays, loans) + (note && `\n\n(${note})`);
+      if (!note) await new Promise((r) => setTimeout(r, 450));
+    }
+    setMessages((m) => [...m, { role: 'assistant', content: reply, ai }]);
     setBusy(false);
+  };
+
+  const flag = async (i: number) => {
+    if (!(await ask('Envoyer cette réponse de Lumo et votre question à l’équipe de l’app, pour qu’elle la corrige ?', { title: 'Signaler cette réponse', ok: 'Signaler' }))) return;
+    try {
+      await reportAnswer(endpoint, messages[i - 1]?.content ?? '', messages[i].content);
+      setMessages((all) => all.map((m, j) => (j === i ? { ...m, ai: false } : m)));
+      toast('Merci, la réponse est signalée');
+    } catch {
+      toast('Signalement impossible pour l’instant, réessayez');
+    }
   };
 
   const owned = new Set(games.map((g) => fold(g.name)));
@@ -133,7 +154,7 @@ export default function Lumo() {
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         <div className="lumo-avatar">🔮</div>
         <div>
-          <span className="eyebrow">{endpoint ? 'IA connectée · nouveautés Philibert' : 'Mode hors ligne · tout reste sur l’appareil'}</span>
+          <span className="eyebrow">{{ own: 'Votre IA', phone: 'IA de votre téléphone · privée', server: 'IA connectée', none: 'Compagnon de table' }[engine]}</span>
           <h1>Lumo</h1>
         </div>
       </div>
@@ -144,6 +165,11 @@ export default function Lumo() {
             {messages.map((m, i) => (
               <div key={i} className={`bubble ${m.role === 'user' ? 'me' : 'lumo'}`}>
                 <MiniMarkdown text={m.content} />
+                {m.ai && endpoint && (
+                  <button className="report" onClick={() => void flag(i)}>
+                    ⚑ Signaler
+                  </button>
+                )}
               </div>
             ))}
             {busy && (
@@ -175,11 +201,9 @@ export default function Lumo() {
               Envoyer
             </button>
           </form>
-          {!endpoint && (
-            <p className="faint">
-              Branchez Lumo à son IA gratuite (nouveautés Philibert en direct, reconnaissance des boîtes) dans les <Link to="/reglages">Réglages</Link>.
-            </p>
-          )}
+          <p className="faint">
+            {engine === 'none' ? 'Lumo répond sans IA.' : 'Lumo est une intelligence artificielle : il peut se tromper.'} <Link to="/reglages">Choisir l’IA</Link>
+          </p>
         </section>
 
         <section className="stack" ref={newsTop} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
