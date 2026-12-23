@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import releasesJson from '../data/releases.json';
-import { buyLinks, uid, slugify, collectionStats, describeCriteria, draw, fold, parseQuery, suggest, daysSince, lastPlayed, type Game, type Play, type Release } from '../core';
-import { askLumo, resolveLumoEndpoint, type ChatMessage } from '../services/lumoClient';
+import { atHome, buyLinks, durationLabel, plural, playersLabel, uid, slugify, collectionStats, describeCriteria, draw, fold, parseQuery, suggest, daysSince, lastPlayed, type Game, type Loan, type Play, type Release } from '../core';
+import { askLumo, fetchNews, resolveLumoEndpoint, type ChatMessage, type OnlineHit } from '../services/lumoClient';
+import { useSession } from '../services/session';
 import { store, useStore } from '../services/store';
 import { Cover, MiniMarkdown, toast } from '../ui/components';
+import { Pager, usePaged } from '../ui/paging';
 
 const releases = releasesJson as Release[];
 
@@ -20,7 +22,27 @@ function rankReleases(games: Game[]) {
     .map((x) => x.r);
 }
 
-function offlineAnswer(q: string, games: Game[], plays: Play[]): string {
+/** Une nouveauté affichable : lue en direct chez Philibert, ou tirée de la sélection intégrée. */
+interface NewsCard {
+  name: string;
+  url: string;
+  minPlayers: number;
+  maxPlayers: number;
+  minDuration: number;
+  maxDuration: number;
+  age?: number;
+  image?: string;
+  ean?: string;
+  year?: number;
+  kind?: string;
+  pitch?: string;
+  tags: string[];
+}
+const fromRelease = (r: Release): NewsCard => ({ ...r, url: buyLinks(r.name)[0].url, minDuration: r.duration, maxDuration: r.duration });
+const fromShop = (h: OnlineHit): NewsCard => ({ name: h.name, url: h.url!, image: h.image, ean: h.ean, age: h.age, minPlayers: h.minPlayers!, maxPlayers: h.maxPlayers!, minDuration: h.minDuration!, maxDuration: h.maxDuration ?? h.minDuration!, tags: [] });
+
+function offlineAnswer(q: string, all: Game[], plays: Play[], loans: Loan[]): string {
+  const games = atHome(all, loans);
   const { intent, criteria } = parseQuery(q);
   const owned = games.filter((g) => g.status === 'owned');
   if (!owned.length && intent !== 'news') return 'Votre étagère est vide pour l’instant. Ajoutez quelques jeux et je vous conseillerai !';
@@ -36,14 +58,14 @@ function offlineAnswer(q: string, games: Game[], plays: Play[]): string {
         .map((g) => ({ g, d: daysSince(lastPlayed(g.id, plays)) }))
         .sort((a, b) => b.d - a.d)
         .slice(0, 4);
-      return `Ces jeux s’ennuient sur l’étagère :\n${list.map(({ g, d }) => `• **${g.name}** ${d === Infinity ? '(jamais joué !)' : `(${d} jours)`}`).join('\n')}`;
+      return `Ces jeux s’ennuient sur l’étagère :\n${list.map(({ g, d }) => `• **${g.name}** ${d === Infinity ? '(jamais joué !)' : `(${plural(Math.max(d, 0), 'jour')})`}`).join('\n')}`;
     }
     case 'stats': {
-      const s = collectionStats(games, plays);
-      return `📚 ${s.owned} jeux, ${s.plays} parties, environ ${s.hours} h de jeu.\n${s.topPlayed[0] ? `Le plus joué : **${s.topPlayed[0].game.name}** (${s.topPlayed[0].count} fois).\n` : ''}${s.champions[0] ? `Champion·ne toutes catégories : 🏆 ${s.champions[0][0]} (${s.champions[0][1]} victoires).` : ''}`;
+      const s = collectionStats(all, plays);
+      return `📚 ${plural(s.owned, 'jeu', 'jeux')}, ${plural(s.plays, 'partie')}, environ ${s.hours} h de jeu.\n${s.topPlayed[0] ? `Le plus joué : **${s.topPlayed[0].game.name}** (${s.topPlayed[0].count} fois).\n` : ''}${s.champions[0] ? `Champion·ne toutes catégories : 🏆 ${s.champions[0][0]} (${plural(s.champions[0][1], 'victoire')}).` : ''}`;
     }
     case 'news': {
-      const r = rankReleases(games).slice(0, 4);
+      const r = rankReleases(all).slice(0, 4);
       return `Voici des nouveautés qui collent à vos goûts :\n${r.map((x) => `• **${x.name}** (${x.minPlayers}-${x.maxPlayers} j., ${x.duration} min) : ${x.pitch} [Voir sur Philibert](${buyLinks(x.name)[0].url})`).join('\n')}`;
     }
     default: {
@@ -58,16 +80,27 @@ function offlineAnswer(q: string, games: Game[], plays: Play[]): string {
 export default function Lumo() {
   const games = useStore((s) => s.games);
   const plays = useStore((s) => s.plays);
+  const loans = useStore((s) => s.loans);
   const endpoint = resolveLumoEndpoint(useStore((s) => s.settings.lumoEndpoint));
-  const [messages, setMessages] = useState<ChatMessage[]>([
+  const [messages, setMessages] = useSession<ChatMessage[]>('lumo:messages', [
     { role: 'assistant', content: 'Bonsoir, je suis **Lumo** 🔮, votre compagnon de table. Dites-moi combien vous êtes, le temps dont vous disposez, ou demandez-moi les nouveautés à acheter.' },
   ]);
   const [input, setInput] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useSession('lumo:attente', false);
+  const [live, setLive] = useSession<NewsCard[] | null>('lumo:nouveautes', null);
   const end = useRef<HTMLDivElement>(null);
+  const seen = useRef(messages);
   useEffect(() => {
+    if (seen.current === messages) return; // pas de saut à l'ouverture de l'écran
+    seen.current = messages;
     end.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  }, [messages, busy]);
+  }, [messages]);
+  useEffect(() => {
+    if (!endpoint || live) return;
+    fetchNews(endpoint)
+      .then((items) => items.length && setLive(items.map(fromShop)))
+      .catch(() => undefined); // hors ligne : la sélection intégrée reste affichée
+  }, [endpoint, live, setLive]);
 
   const send = async (text: string) => {
     if (!text.trim() || busy) return;
@@ -77,28 +110,35 @@ export default function Lumo() {
     setBusy(true);
     let reply: string;
     try {
-      reply = endpoint ? await askLumo(endpoint, next.slice(1), games) : offlineAnswer(text, games, plays);
+      reply = endpoint ? await askLumo(endpoint, next.slice(1), games) : offlineAnswer(text, games, plays, loans);
     } catch {
-      reply = `${offlineAnswer(text, games, plays)}\n\n_(mode hors ligne : le service IA ne répond pas)_`;
+      reply = `${offlineAnswer(text, games, plays, loans)}\n\n(Mode hors ligne : le service IA ne répond pas.)`;
     }
     await new Promise((r) => setTimeout(r, endpoint ? 0 : 450));
     setMessages((m) => [...m, { role: 'assistant', content: reply }]);
     setBusy(false);
   };
 
-  const ranked = rankReleases(games);
+  const owned = new Set(games.map((g) => fold(g.name)));
+  const news = live?.filter((n) => !owned.has(fold(n.name))) ?? rankReleases(games).map(fromRelease);
+  const { page, pages, slice, setPage } = usePaged('nouveautes', news, 6, live ? 'live' : 'local');
+  const newsTop = useRef<HTMLElement>(null);
+  const wish = (n: NewsCard) => {
+    store.upsertGame({ id: `${slugify(n.name)}-${uid().slice(0, 4)}`, name: n.name, year: n.year, ean: n.ean, image: n.image, minPlayers: n.minPlayers, maxPlayers: n.maxPlayers, minDuration: n.minDuration, maxDuration: n.maxDuration, age: n.age, categories: n.tags, mechanics: [], description: n.pitch, status: 'wishlist', addedAt: new Date().toISOString() });
+    toast(`${n.name} ajouté à vos envies 💜`);
+  };
 
   return (
     <div className="stack" style={{ gap: 20 }}>
       <div className="row" style={{ flexWrap: 'nowrap' }}>
         <div className="lumo-avatar">🔮</div>
         <div>
-          <span className="eyebrow">{endpoint ? 'IA connectée · recherche web' : 'Mode hors ligne · tout reste sur l’appareil'}</span>
+          <span className="eyebrow">{endpoint ? 'IA connectée · nouveautés Philibert' : 'Mode hors ligne · tout reste sur l’appareil'}</span>
           <h1>Lumo</h1>
         </div>
       </div>
 
-      <div className="grid-2" style={{ alignItems: 'start', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+      <div className="grid-2" style={{ alignItems: 'start', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' }}>
         <section className="glass card stack">
           <div className="chat" aria-live="polite">
             {messages.map((m, i) => (
@@ -142,44 +182,42 @@ export default function Lumo() {
           )}
         </section>
 
-        <section className="stack">
+        <section className="stack" ref={newsTop} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
           <div className="section-head" style={{ marginBottom: 0 }}>
             <div>
-              <span className="eyebrow">Sélection de Lumo</span>
-              <h2>Nouveautés pour vous</h2>
+              <span className="eyebrow">{live ? 'En direct de Philibert' : 'Sélection de Lumo'}</span>
+              <h2>{live ? 'Nouveautés et sorties à venir' : 'Nouveautés pour vous'}</h2>
             </div>
           </div>
-          {ranked.slice(0, 8).map((r) => (
-            <article key={r.name} className="glass release">
-              <Cover game={{ name: r.name }} />
-              <div className="stack" style={{ gap: 6 }}>
-                <div className="row between" style={{ flexWrap: 'nowrap' }}>
-                  <h3>{r.name}</h3>
-                  <span className="tag teal">{r.year}</span>
+          {slice.map((n) => (
+            <article key={n.url} className="glass release">
+              <Cover game={n} />
+              <div className="stack" style={{ gap: 6, minWidth: 0 }}>
+                <div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'start' }}>
+                  <h3 style={{ minWidth: 0 }}>{n.name}</h3>
+                  {n.year && <span className="tag teal">{n.year}</span>}
                 </div>
                 <span className="faint">
-                  {r.kind} · 👥 {r.minPlayers === r.maxPlayers ? r.minPlayers : `${r.minPlayers}-${r.maxPlayers}`} · ⏱ {r.duration} min · {r.age}+
+                  {n.kind && `${n.kind} · `}👥 {playersLabel(n.minPlayers, n.maxPlayers)} · ⏱ {durationLabel(n.minDuration, n.maxDuration)}
+                  {n.age ? ` · ${n.age}+` : ''}
                 </span>
-                <p className="muted" style={{ fontSize: '.92rem' }}>
-                  {r.pitch}
-                </p>
+                {n.pitch && (
+                  <p className="muted" style={{ fontSize: '.92rem' }}>
+                    {n.pitch}
+                  </p>
+                )}
                 <div className="row" style={{ gap: 8 }}>
-                  <a className="btn primary sm" href={buyLinks(r.name)[0].url} target="_blank" rel="noopener noreferrer">
-                    Acheter sur Philibert ↗
+                  <a className="btn primary sm" href={n.url} target="_blank" rel="noopener noreferrer">
+                    Philibert ↗
                   </a>
-                  <button
-                    className="btn sm"
-                    onClick={() => {
-                      store.upsertGame({ id: `${slugify(r.name)}-${uid().slice(0, 4)}`, name: r.name, year: r.year, minPlayers: r.minPlayers, maxPlayers: r.maxPlayers, minDuration: r.duration, maxDuration: r.duration, age: r.age, categories: r.tags, mechanics: [], description: r.pitch, status: 'wishlist', addedAt: new Date().toISOString() });
-                      toast(`${r.name} ajouté à vos envies 💜`);
-                    }}
-                  >
+                  <button className="btn sm" onClick={() => wish(n)}>
                     💜 Envie
                   </button>
                 </div>
               </div>
             </article>
           ))}
+          <Pager page={page} pages={pages} onChange={(p) => (setPage(p), newsTop.current?.scrollIntoView({ block: 'start' }))} label="Pages de nouveautés" />
         </section>
       </div>
     </div>

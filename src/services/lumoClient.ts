@@ -81,6 +81,14 @@ export async function enrichByName(endpoint: string, name: string, publisher?: s
   return data.game;
 }
 
+/** Nouveautés Philibert en direct (jeux de société seulement), avec jaquette et lien d'achat. */
+export async function fetchNews(endpoint: string): Promise<OnlineHit[]> {
+  const res = await fetch(`${endpoint.replace(/\/$/, '')}/news`, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error('Nouveautés indisponibles');
+  const { items = [] } = (await res.json()) as { items?: OnlineHit[] };
+  return items.filter((i) => i.name && i.url && i.minPlayers && i.maxPlayers && i.minDuration);
+}
+
 /** Jeu trouvé en ligne par son nom (Philibert, repli BoardGameGeek). */
 export interface OnlineHit extends Partial<Game> {
   name: string;

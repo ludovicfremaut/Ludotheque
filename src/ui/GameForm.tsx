@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { uid, slugify, type Game } from '../core';
 import { fileToCover } from '../services/image';
+import { toast } from './components';
 
 const list = (s: string) =>
   s
@@ -60,7 +61,13 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
           hidden
           onChange={async (e) => {
             const f = e.target.files?.[0];
-            if (f) set('image', await fileToCover(f));
+            e.target.value = '';
+            if (!f) return;
+            try {
+              set('image', await fileToCover(f));
+            } catch {
+              toast('Image illisible : essayez une photo JPEG ou PNG');
+            }
           }}
         />
         <div className="stack grow" style={{ gap: 12 }}>

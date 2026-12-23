@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom';
-import { collectionStats, dailySeed, draw, lastPlayed, seeded, suggest, daysSince } from '../core';
+import { atHome, collectionStats, dailySeed, plural, draw, lastPlayed, seeded, suggest, daysSince } from '../core';
 import { store, useStore } from '../services/store';
 import { Cover, Empty, GameCard, ScoreRing } from '../ui/components';
+import { Shelf } from '../ui/paging';
 
 function greeting() {
   const h = new Date().getHours();
@@ -14,6 +15,7 @@ function greeting() {
 export default function Home() {
   const games = useStore((s) => s.games);
   const plays = useStore((s) => s.plays);
+  const loans = useStore((s) => s.loans);
   const settings = useStore((s) => s.settings);
   const owned = games.filter((g) => g.status === 'owned');
 
@@ -58,13 +60,15 @@ export default function Home() {
     );
 
   const stats = collectionStats(games, plays);
-  const daily = draw(games, {}, 'oublies', plays, [], seeded(dailySeed()));
-  const tonight = suggest(games, { players: 4, time: 60 }, plays, 8);
-  const forgotten = owned
+  const here = atHome(games, loans);
+  const daily = draw(here, {}, 'oublies', plays, [], seeded(dailySeed()));
+  const tonight = suggest(here, { players: 4, time: 60 }, plays, 12);
+  const forgotten = here
+    .filter((g) => g.status === 'owned')
     .map((g) => ({ g, d: daysSince(lastPlayed(g.id, plays)) }))
     .sort((a, b) => b.d - a.d)
-    .slice(0, 10);
-  const recent = [...owned].sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 10);
+    .slice(0, 12);
+  const recent = [...owned].sort((a, b) => b.addedAt.localeCompare(a.addedAt)).slice(0, 12);
 
   return (
     <div className="stack" style={{ gap: 8 }}>
@@ -78,8 +82,8 @@ export default function Home() {
             On joue à <em>quoi</em> ce soir ?
           </h1>
           <p className="muted">
-            {stats.owned} jeux sur l’étagère, {stats.plays} parties jouées
-            {stats.neverPlayed.length ? `, ${stats.neverPlayed.length} jamais sortis de leur boîte` : ''}.
+            {plural(stats.owned, 'jeu', 'jeux')} sur l’étagère, {plural(stats.plays, 'partie jouée', 'parties jouées')}
+            {stats.neverPlayed.length ? `, ${plural(stats.neverPlayed.length, 'jamais sorti de sa boîte', 'jamais sortis de leur boîte')}` : ''}.
           </p>
           <div className="row">
             <Link to="/tirage" className="btn primary big shine">
@@ -138,7 +142,7 @@ export default function Home() {
           </Link>
         </div>
         {tonight.length ? (
-          <div className="hscroll">
+          <Shelf id="accueil-soir">
             {tonight.map((s) => (
               <GameCard
                 key={s.game.id}
@@ -153,7 +157,7 @@ export default function Home() {
                 }
               />
             ))}
-          </div>
+          </Shelf>
         ) : (
           <Empty icon="🌘" title="Aucun jeu ne colle à ces critères" />
         )}
@@ -166,11 +170,11 @@ export default function Home() {
             <h2>Ils prennent la poussière</h2>
           </div>
         </div>
-        <div className="hscroll">
+        <Shelf id="accueil-oublies">
           {forgotten.map(({ g, d }) => (
-            <GameCard key={g.id} game={g} extra={<span className="tag amber" style={{ marginLeft: 4, width: 'fit-content' }}>{d === Infinity ? 'Jamais joué' : `il y a ${d} j`}</span>} />
+            <GameCard key={g.id} game={g} extra={<span className="tag amber" style={{ marginLeft: 4, width: 'fit-content' }}>{d === Infinity ? 'Jamais joué' : d <= 0 ? 'aujourd’hui' : `il y a ${d} j`}</span>} />
           ))}
-        </div>
+        </Shelf>
       </section>
 
       <section className="section">
@@ -183,11 +187,11 @@ export default function Home() {
             Toute la collection
           </Link>
         </div>
-        <div className="hscroll">
+        <Shelf id="accueil-recents">
           {recent.map((g) => (
             <GameCard key={g.id} game={g} />
           ))}
-        </div>
+        </Shelf>
       </section>
     </div>
   );

@@ -1,3 +1,4 @@
+import { classify } from './classify';
 import { lastPlayed, daysSince, scoreGame } from './suggest';
 import type { Criteria, Game, Play } from './types';
 
@@ -37,7 +38,12 @@ export function weightFor(game: Game, mode: DrawMode, plays: Play[], now = Date.
 export function candidates(games: Game[], c: Criteria, mode: DrawMode, plays: Play[] = [], exclude: string[] = []) {
   const owned = games.filter((g) => g.status === 'owned' && !exclude.includes(g.id));
   if (mode === 'chaos') return owned;
-  return owned.filter((g) => scoreGame(g, c, plays).fits);
+  return owned.filter((g) => {
+    if (!scoreGame(g, c, plays).fits) return false;
+    if (!c.families?.length && !c.weight) return true;
+    const cls = classify(g);
+    return (!c.weight || cls.weight === c.weight) && (!c.families?.length || c.families.some((f) => cls.families.includes(f)));
+  });
 }
 
 /** Tirage pondéré. Retourne null si aucun jeu ne correspond. */

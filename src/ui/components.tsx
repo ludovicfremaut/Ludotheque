@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { classify, durationLabel, FAMILY_EMOJI, FAMILY_LABEL, hueOf, initials, playersLabel, type Game } from '../core';
 import { useStore } from '../services/store';
@@ -14,11 +14,11 @@ export function Orbs() {
 }
 
 export function Cover({ game, className = '' }: { game: Pick<Game, 'name' | 'image'>; className?: string }) {
-  const [broken, setBroken] = useState(false);
-  if (game.image && !broken)
+  const [broken, setBroken] = useState<string>();
+  if (game.image && broken !== game.image)
     return (
       <div className={`cover ${className}`}>
-        <img src={game.image} alt={game.name} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+        <img src={game.image} alt={game.name} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(game.image)} />
       </div>
     );
   return (
@@ -69,6 +69,8 @@ export function GameCard({ game, extra }: { game: Game; extra?: ReactNode }) {
         {game.favorite && <span className="badge-fav">💜</span>}
         {onLoan && <span className="badge-loan">Prêté</span>}
         {game.status === 'wishlist' && <span className="badge-loan" style={{ background: 'var(--violet)' }}>Envie</span>}
+        {game.status === 'preordered' && <span className="badge-loan" style={{ background: 'var(--teal)' }}>Précommandé</span>}
+        {game.status === 'sold' && <span className="badge-loan" style={{ background: 'var(--ink-2)' }}>Vendu</span>}
       </div>
       <span className="title">{game.name}</span>
       <span className="meta">
@@ -109,17 +111,14 @@ export function FamilyTags({ game, max = 4 }: { game: Game; max?: number }) {
   );
 }
 
-export function Stepper({ value, onChange, min = 1, max = 20, unit = '' }: { value: number; onChange: (n: number) => void; min?: number; max?: number; unit?: string }) {
+export function Stepper({ value, onChange, min = 1, max = 20, step = 1, format = String, label }: { value: number; onChange: (n: number) => void; min?: number; max?: number; step?: number; format?: (n: number) => string; label: string }) {
   return (
-    <div className="stepper">
-      <button type="button" aria-label="moins" onClick={() => onChange(Math.max(min, value - 1))}>
+    <div className="stepper" role="group" aria-label={label}>
+      <button type="button" aria-label={`${label} : moins`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))}>
         −
       </button>
-      <output>
-        {value}
-        {unit}
-      </output>
-      <button type="button" aria-label="plus" onClick={() => onChange(Math.min(max, value + 1))}>
+      <output>{format(value)}</output>
+      <button type="button" aria-label={`${label} : plus`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))}>
         +
       </button>
     </div>
@@ -128,7 +127,7 @@ export function Stepper({ value, onChange, min = 1, max = 20, unit = '' }: { val
 
 export function Segment<T extends string | number>({ value, options, onChange }: { value: T; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   return (
-    <div className="segment" role="tablist">
+    <div className="segment" role="tablist" style={{ '--cols': options.length > 3 ? 2 : options.length } as CSSProperties}>
       {options.map((o) => (
         <button key={String(o.value)} type="button" className={o.value === value ? 'on' : ''} onClick={() => onChange(o.value)} role="tab" aria-selected={o.value === value}>
           {o.label}
@@ -145,9 +144,18 @@ export function Modal({ open, onClose, children, title }: { open: boolean; onClo
     addEventListener('keydown', k);
     return () => removeEventListener('keydown', k);
   }, [open, onClose]);
+  useEffect(() => {
+    if (!open) return;
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => void (root.style.overflow = before);
+  }, [open]);
+  // Ferme seulement si l'appui commence sur le fond (pas en sélectionnant du texte dans un champ).
+  const downOnOverlay = useRef(false);
   if (!open) return null;
   return (
-    <div className="overlay" onClick={onClose}>
+    <div className="overlay" onPointerDown={(e) => (downOnOverlay.current = e.target === e.currentTarget)} onClick={() => downOnOverlay.current && onClose()}>
       <div className="glass modal stack" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal>
         {title && (
           <div className="row between">

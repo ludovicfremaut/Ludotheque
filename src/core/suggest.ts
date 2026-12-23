@@ -1,5 +1,5 @@
 import { classify } from './classify';
-import type { Criteria, Game, Play } from './types';
+import type { Criteria, Game, Loan, Play } from './types';
 
 export interface Suggestion {
   game: Game;
@@ -18,6 +18,12 @@ export function lastPlayed(gameId: string, plays: Play[]) {
   let last: string | undefined;
   for (const p of plays) if (p.gameId === gameId && (!last || p.date > last)) last = p.date;
   return last;
+}
+
+/** Jeux réellement sous la main : ceux qui sont prêtés ne sont ni proposés ni tirés au sort. */
+export function atHome(games: Game[], loans: Loan[]) {
+  const out = new Set(loans.filter((l) => !l.returnedAt).map((l) => l.gameId));
+  return out.size ? games.filter((g) => !out.has(g.id)) : games;
 }
 
 /** Moteur de suggestion pondéré, 100 % local. */
@@ -97,7 +103,7 @@ export function scoreGame(game: Game, c: Criteria, plays: Play[] = [], now = Dat
 
 export function suggest(games: Game[], c: Criteria, plays: Play[] = [], limit = 12): Suggestion[] {
   return games
-    .filter((g) => g.status === 'owned' || g.status === 'preordered' || (c.includeWishlist && g.status === 'wishlist'))
+    .filter((g) => g.status === 'owned' || (c.includeWishlist && g.status === 'wishlist'))
     .map((g) => scoreGame(g, c, plays))
     .filter((s) => s.fits)
     .sort((a, b) => b.score - a.score)

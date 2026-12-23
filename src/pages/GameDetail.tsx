@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { buyLinks, classify, DURATION_LABEL, durationLabel, playersLabel, WEIGHT_LABEL } from '../core';
+import { buyLinks, classify, DURATION_LABEL, durationLabel, localDay, playersLabel, plural, WEIGHT_LABEL } from '../core';
 import { store, useStore } from '../services/store';
 import { ask, Cover, Empty, FamilyTags, Modal, toast } from '../ui/components';
 import GameForm from '../ui/GameForm';
+import { Pager, usePaged } from '../ui/paging';
 
 export default function GameDetail() {
   const { id } = useParams();
   const nav = useNavigate();
   const game = useStore((s) => s.games.find((g) => g.id === id));
   const allPlays = useStore((s) => s.plays);
-  const plays = allPlays.filter((p) => p.gameId === id);
+  const plays = allPlays.filter((p) => p.gameId === id).sort((a, b) => b.date.localeCompare(a.date));
+  const history = usePaged(`parties:${id}`, plays, 8);
   const loan = useStore((s) => s.loans.find((l) => l.gameId === id && !l.returnedAt));
   const friends = useStore((s) => s.settings.friends);
   const [editing, setEditing] = useState(false);
@@ -18,7 +20,7 @@ export default function GameDetail() {
   const [lending, setLending] = useState(false);
   const [players, setPlayers] = useState('');
   const [winner, setWinner] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localDay());
   const [borrower, setBorrower] = useState('');
 
   if (!game)
@@ -35,7 +37,7 @@ export default function GameDetail() {
 
   return (
     <div className="stack" style={{ gap: 24 }}>
-      <button className="btn ghost sm" style={{ width: 'fit-content' }} onClick={() => nav(-1)}>
+      <button className="btn ghost sm" style={{ width: 'fit-content' }} onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/collection'))}>
         ← Retour
       </button>
       <section className="detail-head">
@@ -45,6 +47,9 @@ export default function GameDetail() {
         <div className="stack">
           <div className="row" style={{ gap: 8 }}>
             {game.status === 'wishlist' && <span className="tag violet">💜 Liste d’envies</span>}
+            {game.status === 'preordered' && <span className="tag teal">📦 Précommandé</span>}
+            {game.status === 'sold' && <span className="tag">Vendu / donné</span>}
+            {game.location && <span className="tag">📍 {game.location}</span>}
             {loan && <span className="tag amber">🤝 Prêté à {loan.borrower}</span>}
             {game.year && <span className="tag">{game.year}</span>}
             {game.publisher && <span className="tag">{game.publisher}</span>}
@@ -75,16 +80,16 @@ export default function GameDetail() {
             </div>
             <div>
               <b>{plays.length}</b>
-              <span>parties</span>
+              <span>{plays.length > 1 ? 'parties' : 'partie'}</span>
             </div>
           </div>
           <div className="row">
             {game.status === 'owned' && (
-              <button className="btn primary" onClick={() => setLogging(true)}>
+              <button className="btn primary" onClick={() => (setDate(localDay()), setLogging(true))}>
                 ✍️ Noter une partie
               </button>
             )}
-            {game.status === 'wishlist' && (
+            {(game.status === 'wishlist' || game.status === 'preordered') && (
               <button
                 className="btn primary"
                 onClick={() => {
@@ -92,7 +97,7 @@ export default function GameDetail() {
                   toast('Bienvenue sur l’étagère !');
                 }}
               >
-                ✅ Je l’ai acheté
+                {game.status === 'preordered' ? '📦 Je l’ai reçu' : '✅ Je l’ai acheté'}
               </button>
             )}
             {game.status === 'owned' &&
@@ -117,7 +122,7 @@ export default function GameDetail() {
                 if (await ask(`Supprimer « ${game.name} » et son historique ?`)) {
                   store.removeGame(game.id);
                   toast('Jeu supprimé');
-                  nav('/collection');
+                  nav('/collection', { replace: true });
                 }
               }}
             >
@@ -133,7 +138,7 @@ export default function GameDetail() {
           {plays.length ? (
             <table className="table">
               <tbody>
-                {plays.slice(0, 12).map((p) => (
+                {history.slice.map((p) => (
                   <tr key={p.id}>
                     <td>{new Date(p.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
                     <td className="faint">{p.players.join(', ')}</td>
@@ -150,9 +155,10 @@ export default function GameDetail() {
           ) : (
             <p className="faint">Pas encore de partie enregistrée.</p>
           )}
+          <Pager compact page={history.page} pages={history.pages} onChange={history.setPage} />
           {wins.size > 0 && (
             <p className="faint">
-              Champion : 🏆 {[...wins.entries()].sort((a, b) => b[1] - a[1])[0][0]} ({[...wins.entries()].sort((a, b) => b[1] - a[1])[0][1]} victoires)
+              Champion : 🏆 {[...wins.entries()].sort((a, b) => b[1] - a[1])[0][0]} ({plural([...wins.entries()].sort((a, b) => b[1] - a[1])[0][1], 'victoire')})
             </p>
           )}
         </section>
@@ -194,7 +200,7 @@ export default function GameDetail() {
           className="stack"
           onSubmit={(e) => {
             e.preventDefault();
-            store.addPlay({ gameId: game.id, date: new Date(date).toISOString(), players: players.split(',').map((s) => s.trim()).filter(Boolean), winner: winner || undefined });
+            store.addPlay({ gameId: game.id, date: (date === localDay() ? new Date() : new Date(`${date}T12:00:00`)).toISOString(), players: players.split(',').map((s) => s.trim()).filter(Boolean), winner: winner || undefined });
             setLogging(false);
             setPlayers('');
             setWinner('');
@@ -203,7 +209,7 @@ export default function GameDetail() {
         >
           <label className="field">
             Date
-            <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <input className="input" type="date" required max={localDay()} value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
           <label className="field">
             Joueurs (séparés par des virgules)
