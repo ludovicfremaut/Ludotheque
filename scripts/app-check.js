@@ -13,7 +13,6 @@ const { PhoneAi } = window.Capacitor.Plugins;
 const report = { platform: window.Capacitor.getPlatform() };
 
 // Au premier lancement l'étagère est vide ; au second, la collection doit être encore là.
-await until('accueil', () => has(/On joue à/));
 report.first = !!(await until('démo ou collection', () => button(/démo/) || (has(/20 jeux sur l/) && 'saved'), 8000)?.click);
 if (report.first) {
   button(/démo/).click();

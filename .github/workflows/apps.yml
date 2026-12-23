@@ -3,8 +3,6 @@ name: Apps iPhone et Android
 # À chaque changement : fabrique les deux apps, les lance et les vérifie.
 # Lancé à la main avec « publier » : signe et envoie les versions des stores (voir stores/PUBLIER.md).
 on:
-  push:
-    branches: [app-stores]
   pull_request:
     paths: [src/**, public/**, ios/**, android/**, scripts/app-check*, package-lock.json, capacitor.config.ts, .github/workflows/apps.yml]
   workflow_dispatch:
