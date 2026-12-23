@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import catalog from '../data/catalog.json';
-import { classify, draw, exportCsv, fromCatalog, importCsv, isValidEan, parseCsv, parseQuery, seeded, suggest, findByEan, matchCatalogByName, mergeFound } from './index';
+import { atHome, candidates, classify, decodeCsv, draw, lastMonths, localDay, minutesLabel, exportCsv, fromCatalog, importCsv, isValidEan, parseCsv, parseQuery, seeded, suggest, findByEan, matchCatalogByName, mergeFound } from './index';
 import type { CatalogGame, Game } from './types';
 
 const games: Game[] = (catalog as CatalogGame[]).map((c) => fromCatalog(c));
@@ -91,5 +91,33 @@ describe('Ajout par code-barres', () => {
     );
     expect(g).toMatchObject({ name: 'Room 25 - Ultimate', minPlayers: 1, maxPlayers: 8, publisher: 'Matagot', complexity: 2, categories: ['Déduction'], description: 'Évadez-vous.' });
     expect(g.year).toBeUndefined();
+  });
+});
+
+describe('corrections', () => {
+  it('« Envie de… » filtre vraiment le tirage, sauf en mode chaos', () => {
+    const pool = candidates(games, { families: ['cooperatif'] }, 'equitable');
+    expect(pool.length).toBeGreaterThan(0);
+    expect(pool.length).toBeLessThan(games.length);
+    for (const g of pool) expect(classify(g).families).toContain('cooperatif');
+    expect(candidates(games, { families: ['cooperatif'] }, 'chaos')).toHaveLength(games.length);
+  });
+  it('ne propose ni un jeu prêté ni un jeu précommandé', () => {
+    const loan = { id: 'l', gameId: games[0].id, borrower: 'Max', since: '2026-01-01' };
+    expect(atHome(games, [loan])).toHaveLength(games.length - 1);
+    expect(atHome(games, [{ ...loan, returnedAt: '2026-01-02' }])).toHaveLength(games.length);
+    expect(suggest([{ ...games[0], status: 'preordered' }], {})).toHaveLength(0);
+  });
+  it('compte six mois distincts même un 31', () => {
+    const keys = lastMonths(6, new Date(2026, 2, 31)).map((d) => localDay(d).slice(0, 7));
+    expect(keys).toEqual(['2025-10', '2025-11', '2025-12', '2026-01', '2026-02', '2026-03']);
+  });
+  it('lit un CSV Excel en encodage Windows et garde le statut précommandé', () => {
+    const latin = Uint8Array.from([...'Nom;Durée;Statut\nÉvolution;60;preordered'].map((c) => c.charCodeAt(0)));
+    const { games: g } = importCsv(decodeCsv(latin));
+    expect(g[0]).toMatchObject({ name: 'Évolution', minDuration: 60, status: 'preordered' });
+  });
+  it('écrit les durées lisiblement', () => {
+    expect([45, 60, 90, 125].map(minutesLabel)).toEqual(['45 min', '1 h', '1 h 30', '2 h 05']);
   });
 });

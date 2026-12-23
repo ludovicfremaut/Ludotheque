@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { findByEan, fromCatalog, importCsv, isDuplicate, isValidEan, matchCatalogByName, mergeFound, searchCatalog, type CatalogGame, type Game } from '../core';
+import { decodeCsv, findByEan, fromCatalog, importCsv, isDuplicate, isValidEan, matchCatalogByName, mergeFound, searchCatalog, slugify, uid, type CatalogGame, type Game } from '../core';
 import { fileToCover } from '../services/image';
 import { enrichByName, identifyBox, lookupEanFull, lookupEanOnline, resolveLumoEndpoint, searchOnline, type EanHints, type OnlineHit } from '../services/lumoClient';
 const scanner = () => import('../services/scanner');
 import { catalog, store, useStore } from '../services/store';
 import { ask, Cover, Segment, toast } from '../ui/components';
 import GameForm, { emptyGame } from '../ui/GameForm';
+import { Shelf } from '../ui/paging';
 
 type Mode = 'saisie' | 'scan' | 'photo' | 'csv';
 
@@ -76,7 +77,18 @@ export default function AddGame() {
     setMode('saisie');
   };
   const save = async (g: Game) => {
-    if (isDuplicate(games.filter((x) => x.id !== g.id), g) && !(await ask(`« ${g.name} » semble déjà dans votre ludothèque. L’ajouter quand même ?`))) return;
+    const same = games.filter((x) => x.status !== 'sold' && isDuplicate([x], g));
+    const wished = same.find((x) => x.status !== 'owned');
+    if (g.status === 'owned' && wished && same.every((x) => x.status !== 'owned')) {
+      // Déjà dans les envies : on le fait passer sur l'étagère au lieu de créer un doublon.
+      const filled = Object.fromEntries(Object.entries(g).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length)));
+      store.upsertGame({ ...wished, ...filled, id: wished.id, favorite: wished.favorite || g.favorite });
+      toast(`« ${g.name} » passe de vos envies à l’étagère ✨`);
+      return nav(`/jeu/${wished.id}`);
+    }
+    if (same.length && !(await ask(`« ${g.name} » semble déjà dans votre ludothèque. L’ajouter quand même ?`))) return;
+    // Un identifiant déjà pris écraserait la fiche existante (note, favori, notes personnelles).
+    if (games.some((x) => x.id === g.id)) g = { ...g, id: `${slugify(g.name)}-${uid().slice(0, 4)}` };
     store.upsertGame(g);
     toast(`« ${g.name} » ajouté ✨`);
     nav(`/jeu/${g.id}`);
@@ -292,6 +304,7 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
     const ean = code.replace(/\D/g, '');
     setStatus(`Code ${ean} détecté…`);
     const r = await resolveEan(ean, endpoint, setStatus);
+    if (!mounted.current) return;
     setStatus('');
     if (r.kind === 'catalog') return onFound(r.game as CatalogGame);
     if (r.kind === 'prefill') {
@@ -302,14 +315,23 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
     onPrefill(r.game, r.hints);
   };
 
-  useEffect(() => () => stopRef.current?.(), []);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      stopRef.current?.();
+    };
+  }, []);
 
   const start = async () => {
     if (!navigator.mediaDevices?.getUserMedia) return setStatus('Caméra indisponible sur cet appareil. Saisissez le code ci-dessous.');
     try {
       setActive(true);
       setStatus('Visez le code-barres au dos de la boîte');
-      stopRef.current = await (await scanner()).startScan(video.current!, handle);
+      const stop = await (await scanner()).startScan(video.current!, handle);
+      stopRef.current = stop;
+      if (!mounted.current) stop(); // écran quitté pendant la demande d'autorisation
     } catch {
       setActive(false);
       setStatus('Accès caméra refusé. Autorisez-le ou saisissez le code.');
@@ -359,10 +381,16 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
 function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>, h?: EanHints) => void }) {
   const [image, setImage] = useState<string>('');
   const [busy, setBusy] = useState('');
-  const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const gallery = useRef<HTMLInputElement>(null);
 
   const onFile = async (f: File) => {
-    const cover = await fileToCover(f, 900);
+    let cover: string;
+    try {
+      cover = await fileToCover(f, 900);
+    } catch {
+      return toast('Image illisible : essayez une photo JPEG ou PNG');
+    }
     setImage(cover);
     setBusy('Recherche d’un code-barres sur la photo…');
     const code = await (await scanner()).scanImage(cover);
@@ -403,6 +431,11 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
     }
     setBusy('');
   };
+  const pick = (e: ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = ''; // permet de reprendre la même image
+    if (f) void onFile(f);
+  };
 
   return (
     <div className="grid-2" style={{ alignItems: 'start' }}>
@@ -410,7 +443,7 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
         <h3>Photo de la boîte</h3>
         <div
           className="drop"
-          onClick={() => input.current?.click()}
+          onClick={() => !busy && gallery.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
@@ -418,9 +451,18 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
             if (f) void onFile(f);
           }}
         >
-          {image ? <img src={image} alt="Aperçu" style={{ maxHeight: 260, margin: '0 auto', borderRadius: 14 }} /> : <p>📷 Prendre une photo ou déposer une image</p>}
+          {image ? <img src={image} alt="Aperçu" style={{ maxHeight: 260, margin: '0 auto', borderRadius: 14 }} /> : <p>🖼️ Choisir ou déposer une image de la boîte</p>}
         </div>
-        <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])} />
+        <div className="row">
+          <button type="button" className="btn primary grow" disabled={!!busy} onClick={() => camera.current?.click()}>
+            📷 Prendre une photo
+          </button>
+          <button type="button" className="btn grow" disabled={!!busy} onClick={() => gallery.current?.click()}>
+            🖼️ Mes photos
+          </button>
+        </div>
+        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
+        <input ref={gallery} type="file" accept="image/*" hidden onChange={pick} />
         {busy && (
           <p className="faint">
             <span className="typing">
@@ -455,8 +497,8 @@ function CsvAdd() {
   const nav = useNavigate();
 
   const read = async (f: File) => {
-    const text = await f.text();
-    const res = importCsv(text);
+    const res = importCsv(decodeCsv(await f.arrayBuffer()));
+    if (!res.games.length) toast('Aucun jeu trouvé : vérifiez que le fichier a une colonne « Nom »');
     // enrichit avec le catalogue (images, EAN, descriptions) quand le nom correspond
     res.games = res.games.map((g) => {
       const c = searchCatalog(catalog, g.name, 1)[0];
@@ -464,7 +506,7 @@ function CsvAdd() {
     });
     setPreview(res);
   };
-  const fresh = preview?.games.filter((g) => !isDuplicate(games, g)) ?? [];
+  const fresh = (preview?.games ?? []).reduce<Game[]>((out, g) => (isDuplicate(games, g) || isDuplicate(out, g) ? out : [...out, g]), []);
 
   return (
     <section className="glass card stack">
@@ -484,21 +526,25 @@ function CsvAdd() {
       >
         📄 Déposer un fichier .csv ou cliquer pour choisir
       </div>
-      <input ref={input} type="file" accept=".csv,text/csv,.txt" hidden onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
+      <input ref={input} type="file" accept=".csv,text/csv,.txt" hidden onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void read(f);
+        }} />
       {preview && (
         <div className="stack">
           <p>
             <b>{preview.games.length}</b> jeux lus, <b>{fresh.length}</b> nouveaux
             {preview.skipped ? `, ${preview.skipped} lignes ignorées` : ''}. Colonnes reconnues : <span className="faint">{preview.mapped.join(', ')}</span>
           </p>
-          <div className="hscroll">
-            {fresh.slice(0, 20).map((g) => (
+          <Shelf id="import-csv" min={110}>
+            {fresh.map((g) => (
               <div key={g.id} className="stack" style={{ gap: 6 }}>
                 <Cover game={g} />
-                <span className="faint">{g.name}</span>
+                <span className="faint shelf-name">{g.name}</span>
               </div>
             ))}
-          </div>
+          </Shelf>
           <button
             className="btn primary big"
             disabled={!fresh.length}
@@ -508,7 +554,7 @@ function CsvAdd() {
               nav('/collection');
             }}
           >
-            Importer {fresh.length} jeux
+            Importer {fresh.length} {fresh.length > 1 ? 'jeux' : 'jeu'}
           </button>
         </div>
       )}

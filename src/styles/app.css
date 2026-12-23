@@ -393,18 +393,57 @@ p {
   gap: 16px;
   grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
 }
-.hscroll {
+/* Étagère paginée : jamais de défilement latéral */
+.shelf {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(160px, 190px);
-  gap: 14px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
+  align-items: start;
 }
-.hscroll > * {
-  scroll-snap-align: start;
+.shelf > * {
+  min-width: 0;
+}
+.shelf-name {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+.pager .btn {
+  min-height: 44px;
+  min-width: 44px;
+}
+.pager .select {
+  width: auto;
+  min-height: 44px;
+}
+.pager.compact {
+  margin-top: 12px;
+}
+.filters {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: start;
+}
+.filters .stepper {
+  display: flex;
+  justify-content: space-between;
+}
+.filter-panel {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(0, 0, 0, 0.22);
 }
 
 .btn {
@@ -516,8 +555,29 @@ p {
   border: 1px solid var(--line);
   background: rgba(0, 0, 0, 0.25);
   color: var(--ink);
+  font-size: 16px; /* en dessous, iPhone zoome sur le champ */
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
+}
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  background: rgba(0, 0, 0, 0.25)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23b7bddb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E")
+    no-repeat right 14px center;
+}
+.select option {
+  background: #10163a;
+  color: var(--ink);
+}
+.select.active {
+  border-color: var(--violet);
 }
 .input:focus,
 .select:focus,
@@ -559,6 +619,8 @@ p {
   border: 1px solid var(--line);
   gap: 2px;
   flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
 }
 .segment button {
   border: 0;
@@ -589,6 +651,10 @@ p {
   background: transparent;
   font-size: 1.2rem;
   cursor: pointer;
+}
+.stepper button:disabled {
+  opacity: 0.3;
+  cursor: default;
 }
 .stepper button:hover {
   background: var(--glass);
@@ -689,7 +755,7 @@ p {
 }
 .list-row {
   display: grid;
-  grid-template-columns: 56px 1fr auto;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
   gap: 14px;
   align-items: center;
   padding: 10px;
@@ -955,7 +1021,8 @@ p {
 }
 .release {
   display: grid;
-  grid-template-columns: 84px 1fr;
+  grid-template-columns: 84px minmax(0, 1fr);
+  align-items: start;
   gap: 14px;
   padding: 14px;
 }
@@ -975,6 +1042,7 @@ p {
 .modal {
   width: min(560px, 100%);
   max-height: 88vh;
+  max-height: 88dvh;
   overflow: auto;
   padding: 24px;
   background: rgba(16, 22, 54, 0.92);
@@ -990,6 +1058,8 @@ p {
   left: 50%;
   bottom: calc(var(--nav-h) + 30px + var(--safe-b));
   transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 32px);
   padding: 12px 18px;
   border-radius: 14px;
   background: rgba(16, 22, 54, 0.95);
@@ -1138,13 +1208,26 @@ p {
 
 @media (max-width: 720px) {
   .segment {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    max-width: 100%;
-    scrollbar-width: none;
+    display: grid;
+    grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
+    width: 100%;
   }
   .segment button {
-    white-space: nowrap;
+    padding: 10px 4px;
+    font-size: 0.92rem;
+  }
+  .filters > .picker:nth-child(5) {
+    grid-column: 1 / -1;
+  }
+  .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .filters .stepper output {
+    min-width: 0;
+  }
+  .pager-word {
+    display: none;
   }
   .detail-head .cover {
     max-width: 220px;
@@ -1163,9 +1246,6 @@ p {
     font-size: 3rem;
     border-radius: 30px;
   }
-  .reel {
-    height: 250px;
-  }
 }
 .brand small {
   letter-spacing: 0.08em;
@@ -1176,16 +1256,6 @@ button.drop {
   color: inherit;
 }
 @media (max-width: 720px) {
-  .chips {
-    flex-wrap: nowrap !important;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-right: -22px;
-    padding-right: 22px;
-  }
-  .chips > * {
-    flex: none;
-  }
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;

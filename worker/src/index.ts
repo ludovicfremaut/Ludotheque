@@ -12,7 +12,7 @@
  */
 
 import { eanHints, lookupEan } from './ean';
-import { rank, searchGames, slug } from './search';
+import { parsePhilibertSearch, rank, searchGames, slug, type SearchHit } from './search';
 
 interface Env {
   AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
@@ -93,41 +93,19 @@ const decode = (s: string) =>
 
 /* ---------------------------------------------------------- nouveautés Philibert */
 
-export interface NewsItem {
-  name: string;
-  url: string;
-  price?: string;
-}
+/** Cartes à collectionner et recharges : Philibert leur donne parfois un nombre de joueurs. */
+const REFILL = /booster|\bdisplay\b|deck de d[ée]marrage|tr[ée]sor des illumineurs/i;
 
-/** Extrait les fiches produit d'une page de liste Philibert (PrestaShop). */
-export function parsePhilibert(html: string): NewsItem[] {
-  const items = new Map<string, NewsItem>();
-  // Fiches produit : /fr/<categorie>/<id>-<slug>.html
-  const re = /<a\b[^>]*href="((?:https:\/\/www\.philibertnet\.com)?\/fr\/[^"]*\/\d+-[^"]+\.html)"[^>]*>([\s\S]*?)<\/a>/gi;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(html))) {
-    const url = (m[1].startsWith('/') ? PHILIBERT + m[1] : m[1]).split('#')[0];
-    const tag = m[0].slice(0, m[0].indexOf('>') + 1);
-    const title = /title="([^"]+)"/.exec(tag)?.[1];
-    const name = decode(title || m[2]);
-    if (!name || name.length < 2 || name.length > 120 || /^(voir|ajouter|d[ée]tails?|plus)/i.test(name)) continue;
-    if (!items.has(url)) items.set(url, { name, url });
-    else if (name.length > items.get(url)!.name.length && !/<img/i.test(m[2])) items.get(url)!.name = name;
-  }
-  // Prix éventuels (même ordre que les produits)
-  const prices = [...html.matchAll(/class="[^"]*\bprice\b[^"]*"[^>]*>\s*([\d\s.,]+\s*€)/gi)].map((p) => decode(p[1]));
-  const list = [...items.values()];
-  if (prices.length === list.length) list.forEach((it, i) => (it.price = prices[i]));
-  return list.slice(0, 60);
-}
+/** Vrais jeux de société d'une page de liste (joueurs et durée connus), avec jaquette et lien. */
+export const parsePhilibertNews = (html: string) => parsePhilibertSearch(html).filter((h) => h.minPlayers && h.maxPlayers && h.minDuration && !REFILL.test(h.name) && !NOT_A_GAME.test(h.name));
 
-async function philibertNews(ctx?: ExecutionContext): Promise<NewsItem[]> {
+async function philibertNews(ctx?: ExecutionContext): Promise<SearchHit[]> {
   const cache = (caches as unknown as { default: Cache }).default;
-  const key = new Request('https://lumo.cache/philibert-news-v1');
+  const key = new Request('https://lumo.cache/philibert-news-v2');
   const hit = await cache.match(key);
-  if (hit) return (await hit.json()) as NewsItem[];
+  if (hit) return (await hit.json()) as SearchHit[];
 
-  const all = new Map<string, NewsItem>();
+  const all = new Map<string, SearchHit>();
   const pages = await Promise.all(
     NEWS_URLS.map(async (url) => {
       try {
@@ -139,14 +117,14 @@ async function philibertNews(ctx?: ExecutionContext): Promise<NewsItem[]> {
           },
           redirect: 'follow',
         });
-        return res.ok ? parsePhilibert(await res.text()) : [];
+        return res.ok ? parsePhilibertNews(await res.text()) : [];
       } catch {
         return []; // boutique injoignable : on garde les autres pages
       }
     }),
   );
-  for (const it of pages.flat()) if (!NOT_A_GAME.test(it.name) && !all.has(it.url)) all.set(it.url, it);
-  const items = [...all.values()].slice(0, 50);
+  for (const it of pages.flat()) if (!all.has(it.url!)) all.set(it.url!, it);
+  const items = [...all.values()].slice(0, 60);
   if (items.length) {
     const put = cache.put(key, new Response(JSON.stringify(items), { headers: { 'Cache-Control': 'max-age=21600' } }));
     if (ctx) ctx.waitUntil(put);
@@ -169,7 +147,7 @@ async function chat(req: Request, env: Env, ctx: ExecutionContext) {
   if (NEWS_HINT.test(last)) {
     const news = await philibertNews(ctx);
     context += news.length
-      ? `\n\nNouveautés Philibert (lues sur philibertnet.com aujourd'hui) :\n${news.map((n) => `- ${n.name}${n.price ? ` (${n.price})` : ''} : ${n.url}`).join('\n')}`
+      ? `\n\nNouveautés Philibert (lues sur philibertnet.com aujourd'hui) :\n${news.map((n) => `- ${n.name} (${n.minPlayers}-${n.maxPlayers} joueurs, ${n.minDuration} min) : ${n.url}`).join('\n')}`
       : `\n\nLa liste des nouveautés Philibert n'a pas pu être lue : propose des jeux récents que tu connais avec certitude, avec un lien de recherche Philibert, et précise que la liste en direct est indisponible.`;
   }
 

@@ -1,31 +1,38 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { candidates, classify, draw, DRAW_MODES, durationLabel, FAMILY_EMOJI, FAMILY_LABEL, playersLabel, reel, type Criteria, type DrawMode, type Family, type Game } from '../core';
+import { atHome, candidates, classify, draw, DRAW_MODES, durationLabel, FAMILY_LABEL, minutesLabel, playersLabel, plural, reel, type Criteria, type DrawMode, type Family, type Game } from '../core';
+import { useSession } from '../services/session';
 import { store, useStore } from '../services/store';
 import { Confetti, Cover, Empty, FamilyTags, Segment, Stepper, toast } from '../ui/components';
+import { Dropdown, FamilyPicker } from '../ui/paging';
 
 const TIMES = [15, 30, 45, 60, 90, 120, 0];
-const FAMILIES = Object.keys(FAMILY_LABEL) as Family[];
 const STEP = 218;
 
 export default function Draw() {
-  const games = useStore((s) => s.games);
+  const all = useStore((s) => s.games);
+  const loans = useStore((s) => s.loans);
+  const games = useMemo(() => atHome(all, loans), [all, loans]);
+  const lent = all.filter((g) => g.status === 'owned').length - games.filter((g) => g.status === 'owned').length;
   const plays = useStore((s) => s.plays);
   const friends = useStore((s) => s.settings.friends);
-  const [players, setPlayers] = useState(4);
-  const [time, setTime] = useState(60);
-  const [youngest, setYoungest] = useState(0);
-  const [fams, setFams] = useState<Family[]>([]);
-  const [mode, setMode] = useState<DrawMode>('equitable');
-  const [vetoed, setVetoed] = useState<string[]>([]);
-  const [present, setPresent] = useState<string[]>([]);
+  const [players, setPlayers] = useSession('tirage:joueurs', 4);
+  const [time, setTime] = useSession('tirage:temps', 60);
+  const [youngest, setYoungest] = useSession('tirage:age', 0);
+  const [fams, setFams] = useSession<Family[]>('tirage:types', []);
+  const [mode, setMode] = useSession<DrawMode>('tirage:mode', 'equitable');
+  const [vetoed, setVetoed] = useSession<string[]>('tirage:vetos', []);
+  const [present, setPresent] = useSession<string[]>('tirage:presents', []);
   const [items, setItems] = useState<Game[]>([]);
   const [offset, setOffset] = useState(0);
   const [animating, setAnimating] = useState(false);
+  const [rolling, setRolling] = useState(false);
+  const [played, setPlayed] = useState(false);
   const [winner, setWinner] = useState<Game | null>(null);
   const [burst, setBurst] = useState(0);
   const [tab, setTab] = useState<'tirage' | 'tournoi' | 'premier'>('tirage');
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const criteria: Criteria = { players, time: time || undefined, youngest: youngest || undefined, families: fams.length ? fams : undefined };
   const pool = useMemo(() => candidates(games, criteria, mode, plays, vetoed), [games, plays, players, time, youngest, fams, mode, vetoed]); // eslint-disable-line
@@ -38,6 +45,8 @@ export default function Draw() {
     const seq = [...base, ...tail];
     const target = base.length - 1;
     setWinner(null);
+    setPlayed(false);
+    setRolling(true);
     setAnimating(false);
     setItems(seq);
     setOffset(-(STEP / 2 - 9));
@@ -50,6 +59,7 @@ export default function Draw() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => {
       setWinner(w);
+      setRolling(false);
       setBurst((b) => b + 1);
       navigator.vibrate?.(60);
       setTimeout(() => document.getElementById('winner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
@@ -63,7 +73,7 @@ export default function Draw() {
       return next;
     });
 
-  if (!games.some((g) => g.status === 'owned'))
+  if (!all.some((g) => g.status === 'owned'))
     return (
       <Empty icon="🎲" title="Le dé attend des jeux">
         <p className="faint">Ajoutez quelques jeux (ou chargez la démo depuis l’accueil) pour lancer le tirage.</p>
@@ -82,11 +92,11 @@ export default function Draw() {
         </div>
         <Segment
           value={tab}
-          onChange={setTab}
+          onChange={(t) => (setTab(t), setBurst(0))}
           options={[
             { value: 'tirage', label: '🎰 Machine' },
             { value: 'tournoi', label: '⚔️ Tournoi' },
-            { value: 'premier', label: '👆 Qui commence ?' },
+            { value: 'premier', label: '👆 1er joueur' },
           ]}
         />
       </div>
@@ -119,11 +129,12 @@ export default function Draw() {
               </div>
             )}
             <div className="stack" style={{ alignItems: 'center', marginTop: 18 }}>
-              <button className={`dice-btn ${animating && !winner ? 'rolling' : ''}`} onClick={roll} aria-label="Lancer le tirage" disabled={!pool.length}>
+              <button className={`dice-btn ${rolling ? 'rolling' : ''}`} onClick={roll} aria-label="Lancer le tirage" disabled={!pool.length || rolling}>
                 🎲
               </button>
               <p className="faint">
                 <b style={{ color: 'var(--ink)' }}>{pool.length}</b> jeu{pool.length > 1 ? 'x' : ''} dans le chapeau · {DRAW_MODES[mode].hint}
+                {lent > 0 && ` · ${plural(lent, 'jeu prêté mis de côté', 'jeux prêtés mis de côté')}`}
               </p>
             </div>
             {winner && (
@@ -146,12 +157,14 @@ export default function Draw() {
                 <div className="row">
                   <button
                     className="btn primary"
+                    disabled={played}
                     onClick={() => {
+                      setPlayed(true);
                       store.addPlay({ gameId: winner.id, date: new Date().toISOString(), players: present });
                       toast('Partie lancée ! Bon jeu 🎉');
                     }}
                   >
-                    ✅ On y joue !
+                    {played ? '✅ Partie notée' : '✅ On y joue !'}
                   </button>
                   <button className="btn" onClick={roll}>
                     🔁 Relancer
@@ -188,49 +201,22 @@ export default function Draw() {
                 </div>
               </div>
             )}
-            <div className="row" style={{ gap: 24, alignItems: 'end' }}>
-              <label className="field">
+            <div className="filters">
+              <div className="field">
                 Joueurs
-                <Stepper value={players} onChange={setPlayers} max={20} />
-              </label>
-              <label className="field">
+                <Stepper label="Joueurs" value={players} onChange={setPlayers} max={20} />
+              </div>
+              <div className="field">
                 Âge du plus jeune
-                <Stepper value={youngest} onChange={setYoungest} min={0} max={18} unit={youngest ? ' ans' : ''} />
-              </label>
-            </div>
-            <div className="stack" style={{ gap: 8 }}>
-              <span className="faint">Temps disponible</span>
-              <div className="row chips" style={{ gap: 6 }}>
-                {TIMES.map((t) => (
-                  <button key={t} className={`chip ${time === t ? 'on' : ''}`} onClick={() => setTime(t)}>
-                    {t ? (t < 60 ? `${t} min` : `${t / 60} h`) : 'Illimité'}
-                  </button>
-                ))}
+                <Stepper label="Âge du plus jeune" value={youngest} onChange={setYoungest} min={0} max={18} format={(n) => (n ? `${n} an${n > 1 ? 's' : ''}` : 'Adultes')} />
               </div>
-            </div>
-            <div className="stack" style={{ gap: 8 }}>
-              <span className="faint">Envie de…</span>
-              <div className="row chips" style={{ gap: 6 }}>
-                {FAMILIES.map((f) => (
-                  <button key={f} className={`chip ${fams.includes(f) ? 'on' : ''}`} onClick={() => setFams((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]))}>
-                    {FAMILY_EMOJI[f]} {FAMILY_LABEL[f]}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="stack" style={{ gap: 8 }}>
-              <span className="faint">Mode de tirage</span>
-              <div className="row chips" style={{ gap: 6 }}>
-                {(Object.keys(DRAW_MODES) as DrawMode[]).map((m) => (
-                  <button key={m} className={`chip ${mode === m ? 'on' : ''}`} onClick={() => setMode(m)} title={DRAW_MODES[m].hint}>
-                    {DRAW_MODES[m].emoji} {DRAW_MODES[m].label}
-                  </button>
-                ))}
-              </div>
+              <Dropdown label="Temps disponible" value={time} onChange={setTime} options={TIMES.map((t) => ({ value: t, label: t ? minutesLabel(t) : 'Illimité' }))} />
+              <Dropdown<DrawMode> label="Mode de tirage" value={mode} onChange={setMode} options={(Object.keys(DRAW_MODES) as DrawMode[]).map((m) => ({ value: m, label: `${DRAW_MODES[m].emoji} ${DRAW_MODES[m].label}` }))} />
+              <FamilyPicker label="Envie de…" value={fams} onChange={setFams} />
             </div>
             {vetoed.length > 0 && (
               <button className="btn sm" style={{ width: 'fit-content' }} onClick={() => setVetoed([])}>
-                Remettre les {vetoed.length} jeux vetés dans le chapeau
+                Remettre {plural(vetoed.length, 'jeu écarté', 'jeux écartés')} dans le chapeau
               </button>
             )}
           </section>
@@ -317,15 +303,17 @@ function FirstPlayer({ friends }: { friends: string[] }) {
   const [names, setNames] = useState(friends.join(', '));
   const [pick, setPick] = useState('');
   const [spin, setSpin] = useState(false);
+  const interval = useRef<ReturnType<typeof setInterval>>(undefined);
+  useEffect(() => () => clearInterval(interval.current), []);
   const list = names.split(',').map((s) => s.trim()).filter(Boolean);
   const go = () => {
     if (list.length < 2) return toast('Ajoutez au moins deux prénoms');
     setSpin(true);
     let n = 0;
-    const id = setInterval(() => {
+    interval.current = setInterval(() => {
       setPick(list[Math.floor(Math.random() * list.length)]);
       if (++n > 16) {
-        clearInterval(id);
+        clearInterval(interval.current);
         setSpin(false);
       }
     }, 90);

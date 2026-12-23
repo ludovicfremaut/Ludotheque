@@ -1,27 +1,41 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { classify, DURATION_LABEL, FAMILY_EMOJI, FAMILY_LABEL, fold, WEIGHT_LABEL, shelves, lastPlayed, type Family, type Game } from '../core';
+import { classify, DURATION_LABEL, FAMILY_EMOJI, FAMILY_LABEL, fold, plural, WEIGHT_LABEL, shelves, lastPlayed, type Family, type Game } from '../core';
+import { useSession } from '../services/session';
 import { useStore } from '../services/store';
 import { Empty, GameCard, GameRow, Segment } from '../ui/components';
+import { Dropdown, FamilyPicker, Pager, Shelf, useIsMobile, usePaged } from '../ui/paging';
 
 type Sort = 'name' | 'added' | 'rating' | 'duration' | 'played';
 type View = 'grille' | 'liste' | 'etageres';
-const FAMILIES = Object.keys(FAMILY_LABEL) as Family[];
+type Show = 'mine' | 'loaned' | 'preordered' | 'wishlist' | 'sold';
 
 export default function Collection() {
   const games = useStore((s) => s.games);
   const plays = useStore((s) => s.plays);
-  const [q, setQ] = useState('');
-  const [players, setPlayers] = useState(0);
-  const [fams, setFams] = useState<Family[]>([]);
-  const [sort, setSort] = useState<Sort>('name');
-  const [view, setView] = useState<View>('grille');
-  const [shelfBy, setShelfBy] = useState<'family' | 'duration' | 'weight'>('family');
+  const loans = useStore((s) => s.loans);
+  const [q, setQ] = useSession('jeux:recherche', '');
+  const [show, setShow] = useSession<Show>('jeux:statut', 'mine');
+  const [players, setPlayers] = useSession('jeux:joueurs', 0);
+  const [fams, setFams] = useSession<Family[]>('jeux:types', []);
+  const [sort, setSort] = useSession<Sort>('jeux:tri', 'name');
+  const [view, setView] = useSession<View>('jeux:vue', 'grille');
+  const [shelfBy, setShelfBy] = useSession<'family' | 'duration' | 'weight'>('jeux:etageres', 'family');
+  const mobile = useIsMobile();
+  const top = useRef<HTMLDivElement>(null);
 
   const list = useMemo(() => {
-    const f = fold(q);
-    const out = games
-      .filter((g) => g.status === 'owned' || g.status === 'preordered')
+    const f = fold(q.trim());
+    const out = new Set(loans.filter((l) => !l.returnedAt).map((l) => l.gameId));
+    const kept: Record<Show, (g: Game) => boolean> = {
+      mine: (g) => g.status === 'owned' || g.status === 'preordered',
+      loaned: (g) => out.has(g.id),
+      preordered: (g) => g.status === 'preordered',
+      wishlist: (g) => g.status === 'wishlist',
+      sold: (g) => g.status === 'sold',
+    };
+    const res = games
+      .filter(kept[show])
       .filter((g) => !f || fold([g.name, g.publisher, ...g.categories, ...g.mechanics].join(' ')).includes(f))
       .filter((g) => !players || (g.minPlayers <= players && g.maxPlayers >= players))
       .filter((g) => !fams.length || fams.some((x) => classify(g).families.includes(x)));
@@ -32,10 +46,22 @@ export default function Collection() {
       duration: (a, b) => a.minDuration - b.minDuration,
       played: (a, b) => (lastPlayed(b.id, plays) ?? '').localeCompare(lastPlayed(a.id, plays) ?? ''),
     };
-    return out.sort(by[sort]);
-  }, [games, plays, q, players, fams, sort]);
+    return res.sort(by[sort]);
+  }, [games, plays, loans, q, show, players, fams, sort]);
 
-  const toggle = (f: Family) => setFams((x) => (x.includes(f) ? x.filter((y) => y !== f) : [...x, f]));
+  const filters = JSON.stringify([q, show, players, fams, sort, view]);
+  const { page, pages, slice, setPage } = usePaged('jeux', list, view === 'liste' ? 20 : mobile ? 12 : 24, filters);
+  const goTo = (p: number) => {
+    setPage(p);
+    top.current?.scrollIntoView({ block: 'start' });
+  };
+  const filtered = !!q || show !== 'mine' || players > 0 || fams.length > 0;
+  const reset = () => {
+    setQ('');
+    setShow('mine');
+    setPlayers(0);
+    setFams([]);
+  };
   const shelfLabel = (k: string) =>
     shelfBy === 'family' ? `${FAMILY_EMOJI[k as Family]} ${FAMILY_LABEL[k as Family]}` : shelfBy === 'duration' ? DURATION_LABEL[k as keyof typeof DURATION_LABEL] : WEIGHT_LABEL[k as keyof typeof WEIGHT_LABEL];
 
@@ -53,58 +79,68 @@ export default function Collection() {
 
       <div className="glass card stack">
         <div className="search">
-          <input className="input" placeholder="Rechercher un jeu, un éditeur, une mécanique…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher" />
+          <input className="input" type="search" placeholder="Rechercher un jeu, un éditeur…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher" />
         </div>
-        <div className="row chips" style={{ gap: 8 }}>
-          <span className="faint">Joueurs :</span>
-          {[0, 1, 2, 3, 4, 5, 6, 8].map((n) => (
-            <button key={n} className={`chip ${players === n ? 'on' : ''}`} onClick={() => setPlayers(n)}>
-              {n === 0 ? 'Tous' : n === 8 ? '8+' : n}
-            </button>
-          ))}
-        </div>
-        <div className="row chips" style={{ gap: 8 }}>
-          {FAMILIES.map((f) => (
-            <button key={f} className={`chip ${fams.includes(f) ? 'on' : ''}`} onClick={() => toggle(f)}>
-              {FAMILY_EMOJI[f]} {FAMILY_LABEL[f]}
-            </button>
-          ))}
-        </div>
-        <div className="row between">
-          <Segment<View>
-            value={view}
-            onChange={setView}
+        <div className="filters">
+          <Dropdown label="Joueurs" value={players} onChange={setPlayers} options={[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: n === 0 ? 'Peu importe' : n === 8 ? '8 et plus' : plural(n, 'joueur') }))} />
+          <FamilyPicker label="Type de jeu" value={fams} onChange={setFams} />
+          <Dropdown<Show>
+            label="Afficher"
+            value={show}
+            onChange={setShow}
             options={[
-              { value: 'grille', label: '▦ Grille' },
-              { value: 'liste', label: '☰ Liste' },
-              { value: 'etageres', label: '🗂 Étagères auto' },
+              { value: 'mine', label: 'Mes jeux' },
+              { value: 'loaned', label: 'Prêtés' },
+              { value: 'preordered', label: 'Précommandés' },
+              { value: 'wishlist', label: 'Envies' },
+              { value: 'sold', label: 'Vendus / donnés' },
             ]}
           />
           {view === 'etageres' ? (
-            <Segment
+            <Dropdown
+              label="Ranger par"
               value={shelfBy}
               onChange={setShelfBy}
               options={[
-                { value: 'family', label: 'Par type' },
-                { value: 'duration', label: 'Par durée' },
-                { value: 'weight', label: 'Par complexité' },
+                { value: 'family', label: 'Type' },
+                { value: 'duration', label: 'Durée' },
+                { value: 'weight', label: 'Complexité' },
               ]}
             />
           ) : (
-            <select className="select" style={{ width: 'auto' }} value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label="Trier">
-              <option value="name">Nom A→Z</option>
-              <option value="added">Derniers ajoutés</option>
-              <option value="rating">Mieux notés</option>
-              <option value="duration">Plus courts</option>
-              <option value="played">Joués récemment</option>
-            </select>
+            <Dropdown<Sort>
+              label="Trier par"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: 'name', label: 'Nom A→Z' },
+                { value: 'added', label: 'Derniers ajoutés' },
+                { value: 'rating', label: 'Mieux notés' },
+                { value: 'duration', label: 'Plus courts' },
+                { value: 'played', label: 'Joués récemment' },
+              ]}
+            />
           )}
         </div>
+        <Segment<View>
+          value={view}
+          onChange={setView}
+          options={[
+            { value: 'grille', label: '▦ Grille' },
+            { value: 'liste', label: '☰ Liste' },
+            { value: 'etageres', label: '🗂 Étagères' },
+          ]}
+        />
       </div>
 
-      <p className="faint">
-        {list.length} jeu{list.length > 1 ? 'x' : ''}
-      </p>
+      <div className="row between" ref={top} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
+        <p className="faint">{plural(list.length, 'jeu', 'jeux')}</p>
+        {filtered && (
+          <button className="btn ghost sm" onClick={reset}>
+            ✕ Effacer les filtres
+          </button>
+        )}
+      </div>
 
       {!list.length ? (
         <Empty icon="🔭" title="Aucun jeu ici">
@@ -112,13 +148,13 @@ export default function Collection() {
         </Empty>
       ) : view === 'grille' ? (
         <div className="grid">
-          {list.map((g) => (
+          {slice.map((g) => (
             <GameCard key={g.id} game={g} />
           ))}
         </div>
       ) : view === 'liste' ? (
         <div className="glass" style={{ padding: 8 }}>
-          {list.map((g) => (
+          {slice.map((g) => (
             <GameRow key={g.id} game={g} right={<span className="faint">{(g.myRating ?? g.rating)?.toFixed(1) ?? ''}</span>} />
           ))}
         </div>
@@ -130,15 +166,16 @@ export default function Collection() {
                 <h2>{shelfLabel(k)}</h2>
                 <span className="faint">{gs.length}</span>
               </div>
-              <div className="hscroll">
+              <Shelf id={`rayon-${k}`} rows={mobile ? 2 : 1}>
                 {gs.map((g) => (
                   <GameCard key={g.id} game={g} />
                 ))}
-              </div>
+              </Shelf>
             </section>
           ))}
         </div>
       )}
+      {view !== 'etageres' && <Pager page={page} pages={pages} onChange={goTo} />}
     </div>
   );
 }

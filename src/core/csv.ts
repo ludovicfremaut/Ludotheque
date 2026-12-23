@@ -1,6 +1,15 @@
 import type { Game, GameStatus } from './types';
 import { uid, slugify } from './util';
 
+/** Texte d'un fichier CSV : UTF-8, sinon l'encodage Windows des exports Excel français. */
+export function decodeCsv(bytes: ArrayBuffer | Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
 /** Parse un CSV (séparateur , ; ou tabulation détecté), gère les guillemets et retours ligne. */
 export function parseCsv(text: string): string[][] {
   const clean = text.replace(/^﻿/, '');
@@ -135,6 +144,7 @@ export function importCsv(text: string, now = new Date().toISOString()): CsvImpo
     if (wish === '1' || wish === 'oui' || wish === 'true') status = 'wishlist';
     if (ownRaw === '0' && status !== 'wishlist') status = 'wishlist';
     if (/souhait|wish|envie/.test(ownRaw)) status = 'wishlist';
+    if (/preorder|precommand/.test(ownRaw)) status = 'preordered';
     if (/vendu|sold/.test(ownRaw)) status = 'sold';
     let complexity = num(get(r, 'complexity'));
     if (complexity && complexity > 5) complexity = complexity / 2;
@@ -174,7 +184,7 @@ export function importCsv(text: string, now = new Date().toISOString()): CsvImpo
 
 const esc = (v: unknown) => {
   const s = Array.isArray(v) ? v.join(' | ') : v === undefined || v === null ? '' : String(v);
-  return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  return /[;"\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
 export function exportCsv(games: Game[]) {

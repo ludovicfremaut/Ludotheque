@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { Asker, Orbs, Toaster } from './ui/components';
 import { useStore } from './services/store';
 import Home from './pages/Home';
@@ -43,12 +43,32 @@ export function Footer() {
   );
 }
 
+/** Nouvelle page : on repart du haut. Retour arrière : on retrouve l'endroit où l'on était. */
+function useScrollMemory() {
+  const { key, pathname } = useLocation();
+  const type = useNavigationType();
+  const positions = useRef(new Map<string, number>());
+  const current = useRef(key);
+  useEffect(() => {
+    history.scrollRestoration = 'manual';
+    const save = () => positions.current.set(current.current, window.scrollY);
+    addEventListener('scroll', save, { passive: true });
+    return () => removeEventListener('scroll', save);
+  }, []);
+  useLayoutEffect(() => {
+    current.current = key;
+    const top = type === 'POP' ? (positions.current.get(key) ?? 0) : 0;
+    window.scrollTo({ top });
+    // Une fois les étagères mesurées, la page a sa hauteur définitive.
+    const id = requestAnimationFrame(() => window.scrollTo({ top }));
+    return () => cancelAnimationFrame(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, pathname]);
+}
+
 export default function App() {
   const ready = useStore((s) => s.ready);
-  const { pathname } = useLocation();
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [pathname]);
+  useScrollMemory();
 
   return (
     <div className="shell">

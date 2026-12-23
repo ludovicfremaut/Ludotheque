@@ -38,6 +38,11 @@ class Store {
       console.warn('Lecture locale impossible', e);
     }
     this.set({ ready: true }, false);
+    // Écrit tout de suite quand l'app passe en arrière-plan (iPhone peut la fermer sans prévenir).
+    addEventListener('pagehide', this.flush);
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && this.flush());
+    // Demande au navigateur de ne pas purger la ludothèque.
+    if (this.state.games.length) void navigator.storage?.persist?.().catch(() => undefined);
   }
 
   subscribe = (l: () => void) => {
@@ -51,12 +56,17 @@ class Store {
     this.listeners.forEach((l) => l());
     if (persist) {
       clearTimeout(this.timer);
-      this.timer = setTimeout(() => {
-        const { ready: _r, ...data } = this.state;
-        this.storage.save(KEY, data).catch((e) => console.warn("Sauvegarde locale impossible", e));
-      }, 150);
+      this.timer = setTimeout(this.flush, 150);
     }
   }
+
+  private flush = () => {
+    if (this.timer === undefined) return;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+    const { ready: _r, ...data } = this.state;
+    this.storage.save(KEY, data).catch((e) => console.warn('Sauvegarde locale impossible', e));
+  };
 
   // Jeux
   addGames(games: Game[]) {

@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { collectionStats, exportCsv } from '../core';
+import { collectionStats, exportCsv, lastMonths, localDay, plural } from '../core';
 import { download } from '../services/image';
 import { store, useStore, type State } from '../services/store';
 import { DEFAULT_LUMO_ENDPOINT, resolveLumoEndpoint } from '../services/lumoClient';
 import { ask, Cover, Empty, GameCard, GameRow, toast } from '../ui/components';
+import { Pager, Shelf, useIsMobile, usePaged } from '../ui/paging';
 
 const LINKS = [
   ['/ce-soir', '✨', 'Ce soir on joue', 'Suggestions avec score de correspondance'],
@@ -38,6 +39,7 @@ export default function More() {
 export function Wishlist() {
   const all = useStore((s) => s.games);
   const wish = all.filter((g) => g.status === 'wishlist' || g.status === 'preordered');
+  const { page, pages, slice, setPage } = usePaged('envies', wish, useIsMobile() ? 12 : 24);
   return (
     <div className="stack" style={{ gap: 20 }}>
       <div>
@@ -45,11 +47,14 @@ export function Wishlist() {
         <h1>Liste d’envies</h1>
       </div>
       {wish.length ? (
-        <div className="grid">
-          {wish.map((g) => (
-            <GameCard key={g.id} game={g} />
-          ))}
-        </div>
+        <>
+          <div className="grid">
+            {slice.map((g) => (
+              <GameCard key={g.id} game={g} />
+            ))}
+          </div>
+          <Pager page={page} pages={pages} onChange={(p) => (setPage(p), window.scrollTo({ top: 0 }))} />
+        </>
       ) : (
         <Empty icon="💜" title="Aucune envie pour l’instant">
           <p className="faint">Ajoutez un jeu avec le statut « Liste d’envies », ou piochez dans les nouveautés de Lumo.</p>
@@ -66,7 +71,8 @@ export function Loans() {
   const loans = useStore((s) => s.loans);
   const games = useStore((s) => s.games);
   const active = loans.filter((l) => !l.returnedAt);
-  const past = loans.filter((l) => l.returnedAt).slice(0, 20);
+  const past = loans.filter((l) => l.returnedAt);
+  const history = usePaged('prets', past, 10);
   const g = (id: string) => games.find((x) => x.id === id);
   return (
     <div className="stack" style={{ gap: 20 }}>
@@ -81,11 +87,11 @@ export function Loans() {
             if (!game) return null;
             const days = Math.floor((Date.now() - new Date(l.since).getTime()) / 86_400_000);
             return (
-              <div key={l.id} className="row" style={{ flexWrap: 'nowrap' }}>
-                <div className="grow">
+              <div key={l.id} className="row" style={{ paddingRight: 8 }}>
+                <div style={{ flex: '1 1 260px', minWidth: 0 }}>
                   <GameRow game={game} right={<span className={`tag ${days > 30 ? 'amber' : ''}`}>{l.borrower} · {days} j</span>} />
                 </div>
-                <button className="btn sm" onClick={() => (store.giveBack(l.id), toast('Retour enregistré'))}>
+                <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => (store.giveBack(l.id), toast('Retour enregistré'))}>
                   Rendu
                 </button>
               </div>
@@ -102,7 +108,7 @@ export function Loans() {
           <h3>Historique</h3>
           <table className="table">
             <tbody>
-              {past.map((l) => (
+              {history.slice.map((l) => (
                 <tr key={l.id}>
                   <td>{g(l.gameId)?.name}</td>
                   <td className="faint">{l.borrower}</td>
@@ -111,6 +117,7 @@ export function Loans() {
               ))}
             </tbody>
           </table>
+          <Pager compact page={history.page} pages={history.pages} onChange={history.setPage} />
         </section>
       )}
     </div>
@@ -124,16 +131,14 @@ export function Stats() {
   const maxFam = Math.max(1, ...s.families.map((f) => f.count));
   const months = new Map<string, number>();
   for (const p of plays) {
-    const k = p.date.slice(0, 7);
+    const k = localDay(new Date(p.date)).slice(0, 7);
     months.set(k, (months.get(k) ?? 0) + 1);
   }
-  const lastMonths = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date();
-    d.setMonth(d.getMonth() - (5 - i));
-    const k = d.toISOString().slice(0, 7);
+  const recentMonths = lastMonths(6).map((d) => {
+    const k = localDay(d).slice(0, 7);
     return { k, label: d.toLocaleDateString('fr-FR', { month: 'short' }), n: months.get(k) ?? 0 };
   });
-  const maxM = Math.max(1, ...lastMonths.map((m) => m.n));
+  const maxM = Math.max(1, ...recentMonths.map((m) => m.n));
 
   return (
     <div className="stack" style={{ gap: 20 }}>
@@ -163,7 +168,7 @@ export function Stats() {
         <section className="glass card stack">
           <h3>Parties par mois</h3>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 10, alignItems: 'end', height: 160 }}>
-            {lastMonths.map((m) => (
+            {recentMonths.map((m) => (
               <div key={m.k} className="stack" style={{ gap: 6, alignItems: 'center', height: '100%', justifyContent: 'end' }}>
                 <span className="faint">{m.n || ''}</span>
                 <div style={{ width: '100%', height: `${(m.n / maxM) * 100}%`, minHeight: 4, borderRadius: 8, background: 'linear-gradient(180deg, var(--teal), var(--violet-2))' }} />
@@ -203,7 +208,7 @@ export function Stats() {
                   <tr key={name}>
                     <td>{['🥇', '🥈', '🥉', '4', '5'][i]}</td>
                     <td>{name}</td>
-                    <td className="faint">{n} victoires</td>
+                    <td className="faint">{plural(n, 'victoire')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -214,13 +219,14 @@ export function Stats() {
           {s.neverPlayed.length > 0 && (
             <>
               <h3>Jamais joués ({s.neverPlayed.length})</h3>
-              <div className="hscroll">
-                {s.neverPlayed.slice(0, 10).map((g) => (
+              <Shelf id="jamais-joues" min={110}>
+                {s.neverPlayed.map((g) => (
                   <Link key={g.id} to={`/jeu/${g.id}`} style={{ textDecoration: 'none' }}>
                     <Cover game={g} />
+                    <span className="faint shelf-name">{g.name}</span>
                   </Link>
                 ))}
-              </div>
+              </Shelf>
             </>
           )}
         </section>
@@ -293,14 +299,14 @@ export function Settings() {
         <h3>Sauvegarde & export</h3>
         <p className="faint">Vos données sont stockées uniquement sur cet appareil. Exportez-les régulièrement.</p>
         <div className="row">
-          <button className="btn" onClick={() => download(`ludotheque-${new Date().toISOString().slice(0, 10)}.csv`, exportCsv(state.games), 'text/csv;charset=utf-8')}>
+          <button className="btn" onClick={() => download(`ludotheque-${localDay()}.csv`, exportCsv(state.games), 'text/csv;charset=utf-8')}>
             📄 Exporter en CSV
           </button>
           <button
             className="btn"
             onClick={() => {
               const { ready: _r, ...data } = state as State;
-              download(`ludotheque-sauvegarde-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 1), 'application/json');
+              download(`ludotheque-sauvegarde-${localDay()}.json`, JSON.stringify(data, null, 1), 'application/json');
             }}
           >
             💾 Sauvegarde complète (JSON)
@@ -315,6 +321,7 @@ export function Settings() {
             hidden
             onChange={async (e) => {
               const f = e.target.files?.[0];
+              e.target.value = '';
               if (!f) return;
               try {
                 const data = JSON.parse(await f.text());

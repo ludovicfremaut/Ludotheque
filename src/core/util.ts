@@ -45,3 +45,16 @@ export const initials = (name: string) =>
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join('') || name.slice(0, 2).toUpperCase();
+
+/** « 1 jeu », « 3 jeux ». */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;
+
+/** 45 → « 45 min », 90 → « 1 h 30 ». */
+export const minutesLabel = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`);
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** Date locale AAAA-MM-JJ (toISOString donnerait la veille entre minuit et 1 h ou 2 h). */
+export const localDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** Les n derniers mois, du plus ancien au plus récent, sans sauter février un 31. */
+export const lastMonths = (n: number, now = new Date()) => Array.from({ length: n }, (_, i) => new Date(now.getFullYear(), now.getMonth() - (n - 1 - i), 1));
