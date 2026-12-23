@@ -1264,3 +1264,21 @@ button.drop {
     padding: 18px;
   }
 }
+
+/* Signaler une réponse de l'IA : discret, mais toujours à portée de pouce. */
+.report {
+  display: block;
+  margin-top: 6px;
+  padding: 8px 0 2px;
+  background: none;
+  border: 0;
+  color: var(--muted, inherit);
+  opacity: 0.75;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+summary {
+  cursor: pointer;
+  padding: 8px 0;
+}

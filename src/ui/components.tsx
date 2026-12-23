@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { classify, durationLabel, FAMILY_EMOJI, FAMILY_LABEL, hueOf, initials, playersLabel, type Game } from '../core';
+import { PRIVACY_URL } from '../services/native';
 import { useStore } from '../services/store';
 
 export function Orbs() {
@@ -230,11 +231,18 @@ export function MiniMarkdown({ text }: { text: string }) {
   return <>{parts}</>;
 }
 
-type Ask = { message: string; resolve: (ok: boolean) => void };
+interface AskOptions {
+  title?: string;
+  ok?: string;
+  cancel?: string;
+  /** Affiche le lien vers la politique de confidentialité. */
+  privacy?: boolean;
+}
+type Ask = AskOptions & { message: string; resolve: (ok: boolean) => void };
 let askSetter: ((a: Ask | null) => void) | null = null;
 /** Confirmation intégrée (remplace window.confirm, bloqué dans certains conteneurs et laid sur mobile). */
-export const ask = (message: string) =>
-  new Promise<boolean>((resolve) => (askSetter ? askSetter({ message, resolve }) : resolve(window.confirm(message))));
+export const ask = (message: string, options: AskOptions = {}) =>
+  new Promise<boolean>((resolve) => (askSetter ? askSetter({ ...options, message, resolve }) : resolve(window.confirm(message))));
 export function Asker() {
   const [a, setA] = useState<Ask | null>(null);
   useEffect(() => {
@@ -246,13 +254,19 @@ export function Asker() {
   };
   return (
     <Modal open={!!a} onClose={() => close(false)}>
-      <p style={{ fontSize: '1.05rem' }}>{a?.message}</p>
+      {a?.title && <h2>{a.title}</h2>}
+      <p style={{ fontSize: '1.05rem', whiteSpace: 'pre-line' }}>{a?.message}</p>
+      {a?.privacy && (
+        <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+          Lire la politique de confidentialité
+        </a>
+      )}
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <button className="btn ghost" onClick={() => close(false)}>
-          Annuler
+          {a?.cancel ?? 'Annuler'}
         </button>
         <button className="btn primary" onClick={() => close(true)} autoFocus>
-          Confirmer
+          {a?.ok ?? 'Confirmer'}
         </button>
       </div>
     </Modal>

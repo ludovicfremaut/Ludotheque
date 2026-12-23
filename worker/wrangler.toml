@@ -8,3 +8,22 @@ binding = "AI"
 
 [vars]
 ALLOWED_ORIGINS = "https://ludovicfremaut.github.io,http://localhost:5173,capacitor://localhost,https://localhost"
+# Quotas de l'IA, en neurones par jour (une question en consomme environ 30 à 60, une photo environ 30).
+# TOTAL_LIMIT reste sous les 10 000 neurones offerts : l'IA ne peut donc rien coûter.
+PERSON_LIMIT = "1500"
+TOTAL_LIMIT = "9000"
+
+# Compteurs de quota et signalements (Durable Object SQLite, inclus dans l'offre gratuite).
+[[durable_objects.bindings]]
+name = "COUNTER"
+class_name = "LumoCounter"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LumoCounter"]
+
+# Anti-rafale : 60 requêtes par minute et par réseau.
+[[ratelimits]]
+name = "BURST"
+namespace_id = "7101"
+simple = { limit = 60, period = 60 }

@@ -2,6 +2,10 @@
  * Lumo — Cloudflare Worker gratuit, propulsé par Workers AI (aucune clé API).
  * L'IA tourne sur l'offre gratuite de Cloudflare (10 000 neurones par jour).
  *
+ *
+ * L'IA (chat, identify, enrich) est réservée à la version web. Les apps des stores utilisent l'IA du téléphone
+ * ou celle que l'utilisateur a branchée : elles n'ont droit ici qu'aux recherches, qui ne consomment pas d'IA.
+ *
  *  GET  /          → { ok, name: 'Lumo' }
  *  GET  /news      → { items }            nouveautés lues sur Philibert (cache 6 h)
  *  POST /chat      { messages, collection }  → { text }
@@ -9,13 +13,20 @@
  *  GET  /ean?code=  → { game | null }      jeu trouvé par code-barres (Philibert, UPCitemdb, Open Products Facts)
  *  GET  /search?q= → { items }          jeux par nom (Philibert, repli BoardGameGeek)
  *  POST /enrich    { name, publisher? }     → { game }  fiche pré-remplie par l'IA à partir du nom
+ *  POST /match     { text, title, name }     → { candidates } jeu retrouvé d'après le texte lu sur la boîte (sans IA)
+ *  POST /report    { question, text }       → { ok }    signalement d'une réponse de l'IA
  */
 
 import { eanHints, lookupEanDetailed } from './ean';
+import { collectionLines, estimateNeurons, networkOf, TOTAL_LIMIT_MESSAGE } from './quota-core';
+import { counterOf, QuotaError, runAi, type QuotaEnv } from './quota';
 import { parsePhilibertSearch, rank, searchGames, slug, type SearchHit } from './search';
 
-interface Env {
-  AI: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
+export { LumoCounter } from './quota';
+
+interface Env extends QuotaEnv {
+  /** Anti-rafale : nombre de requêtes par minute et par réseau. */
+  BURST?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   ALLOWED_ORIGINS: string;
   /** Jeton facultatif de l'API XML BoardGameGeek (gratuit, sur inscription). */
   BGG_TOKEN?: string;
@@ -35,12 +46,17 @@ const NOT_A_GAME = /warhammer|citadel|figurine|peinture|paint|pinceau|sleeve|pro
 
 const SYSTEM = `Tu es Lumo, le compagnon de table de l'application Ludothèque.
 Tu parles français, avec chaleur et concision (8 lignes maximum sauf demande contraire).
-Tu connais la collection de l'utilisateur (fournie en JSON, clés : n=nom, s=statut, p=joueurs, d=durée max, w=complexité, r=note, c=catégories) : appuie-toi dessus en priorité pour conseiller quoi jouer.
+Tu connais la collection de l'utilisateur (une ligne par jeu : nom|statut si non possédé|joueurs|durée max|complexité|note|catégories) : appuie-toi dessus en priorité pour conseiller quoi jouer.
 Pour les nouveautés et les idées d'achat : utilise en priorité la liste « Nouveautés Philibert » fournie quand elle est présente,
 propose 3 à 5 jeux absents de sa collection qui correspondent à ses goûts, avec pour chacun une phrase de pitch
 et un lien d'achat au format Markdown [Voir sur Philibert](URL). Utilise l'URL fournie dans la liste quand elle existe, sinon
 https://www.philibertnet.com/fr/recherche?search_query=NOM+DU+JEU.
-N'invente jamais un jeu ni une caractéristique : si tu n'es pas sûr, dis-le.`;
+N'invente jamais un jeu ni une caractéristique : si tu n'es pas sûr, dis-le.
+Tu ne parles que de jeux de société et de soirées jeux : décline gentiment tout autre sujet.
+Ton public est familial : aucun propos haineux, sexuel, violent ou dangereux, même si on te le demande.`;
+
+/** Origine des apps iPhone (capacitor://localhost) et Android (https://localhost). */
+const STORE_APP = /^(capacitor|https):\/\/localhost$/;
 
 const NEWS_HINT = /nouveau|nouveaut|sortie|r[ée]cent|acheter|achat|cadeau|offrir|id[ée]e|recommand|conseill|d[ée]couvr|philibert|boutique/i;
 
@@ -135,7 +151,7 @@ async function philibertNews(ctx?: ExecutionContext): Promise<SearchHit[]> {
 
 /* ------------------------------------------------------------------- routes */
 
-async function chat(req: Request, env: Env, ctx: ExecutionContext) {
+async function chat(req: Request, env: Env, ctx: ExecutionContext, ip: string) {
   const body = (await req.json()) as { messages?: { role: string; content: string }[]; collection?: unknown };
   const messages = (body.messages ?? [])
     .slice(-12)
@@ -143,20 +159,22 @@ async function chat(req: Request, env: Env, ctx: ExecutionContext) {
     .map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) }));
   const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
 
-  let context = `Collection de l'utilisateur : ${JSON.stringify(body.collection ?? []).slice(0, 30000)}`;
+  let context = `Collection de l'utilisateur : \n${collectionLines(body.collection) || '(vide)'}`;
   if (NEWS_HINT.test(last)) {
-    const news = await philibertNews(ctx);
+    const news = (await philibertNews(ctx)).slice(0, 30);
     context += news.length
       ? `\n\nNouveautés Philibert (lues sur philibertnet.com aujourd'hui) :\n${news.map((n) => `- ${n.name} (${n.minPlayers}-${n.maxPlayers} joueurs, ${n.minDuration} min) : ${n.url}`).join('\n')}`
       : `\n\nLa liste des nouveautés Philibert n'a pas pu être lue : propose des jeux récents que tu connais avec certitude, avec un lien de recherche Philibert, et précise que la liste en direct est indisponible.`;
   }
 
-  const out = await env.AI.run(MODEL, {
-    messages: [{ role: 'system', content: `${SYSTEM}\n\n${context}` }, ...messages],
-    max_tokens: 2000,
+  const system = `${SYSTEM}\n\n${context}`;
+  const chars = system.length + messages.reduce((n, m) => n + m.content.length, 0);
+  const out = await runAi(env, ip, MODEL, {
+    messages: [{ role: 'system', content: system }, ...messages],
+    max_tokens: 1200,
     temperature: 0.6,
     chat_template_kwargs: { enable_thinking: false },
-  });
+  }, estimateNeurons(MODEL, chars, 1200));
   const text = textOf(out).trim();
   if (!text) console.warn('Réponse vide', JSON.stringify(out).slice(0, 800));
   return text ? { text } : { text: "Je n'ai pas de réponse pour l'instant, réessayez.", debug: JSON.stringify(out).slice(0, 400) };
@@ -169,11 +187,16 @@ const FICHE = `{"name": string, "confidence": nombre entre 0 et 1, "year": entie
 "minDuration": minutes, "maxDuration": minutes, "age": entier, "complexity": nombre de 1 à 5, "categories": [string], "mechanics": [string], "description": "une phrase"}`;
 
 /** Complète la fiche d'un jeu connu par son nom (après un scan ou une saisie). */
-async function enrich(req: Request, env: Env) {
+async function enrich(req: Request, env: Env, ctx: ExecutionContext, ip: string) {
   const { name, publisher } = (await req.json()) as { name?: string; publisher?: string };
   const n = String(name ?? '').trim().slice(0, 120);
   if (n.length < 2) return null;
-  const out = await env.AI.run(MODEL, {
+  // Fiche déjà demandée par quelqu'un : on la ressert sans consommer l'IA.
+  const cache = (caches as unknown as { default: Cache }).default;
+  const key = new Request(`https://lumo.cache/enrich-v1/${encodeURIComponent(slug(n))}/${encodeURIComponent(slug(String(publisher ?? '').slice(0, 60)))}`);
+  const hit = await cache.match(key);
+  if (hit) return (await hit.json()) as Record<string, unknown>;
+  const out = await runAi(env, ip, MODEL, {
     messages: [
       {
         role: 'user',
@@ -187,19 +210,21 @@ Si tu ne connais pas ce jeu, mets confidence à 0 et n'invente rien.`,
     max_tokens: 800,
     temperature: 0.1,
     chat_template_kwargs: { enable_thinking: false },
-  });
+  }, estimateNeurons(MODEL, 900, 800));
   const game = parseJsonLoose(textOf(out));
-  return typeof game.name === 'string' ? game : { name: n, confidence: 0 };
+  if (typeof game.name !== 'string') return { name: n, confidence: 0 };
+  ctx.waitUntil(cache.put(key, new Response(JSON.stringify(game), { headers: { 'Cache-Control': 'max-age=2592000' } })));
+  return game;
 }
 
-async function identify(req: Request, env: Env, ctx?: ExecutionContext) {
+async function identify(req: Request, env: Env, ctx: ExecutionContext, ip: string) {
   const { image, model } = (await req.json()) as { image?: string; model?: string };
   if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 6_000_000) return null;
-  if (model && VISION_MODELS.includes(model)) return identifyWith(env, model, image!);
-  let game = await identifyWith(env, VISION_MODEL, image!);
+  if (model && VISION_MODELS.includes(model)) return identifyWith(env, model, image!, ip);
+  let game = await identifyWith(env, VISION_MODEL, image!, ip);
   if (!game.name) {
     // Second avis : un autre modèle gratuit. Moins fiable, donc confiance plafonnée (fiche à vérifier).
-    const second = await identifyWith(env, FALLBACK_VISION_MODEL, image!).catch(() => null);
+    const second = await identifyWith(env, FALLBACK_VISION_MODEL, image!, ip).catch(() => null);
     if (second?.name) game = { ...second, confidence: Math.min(Number(second.confidence) || 0, 0.5) };
   }
   return game.name ? resolveExact(game, env, ctx) : game;
@@ -231,6 +256,24 @@ export function pickExact<T extends { name: string }>(hits: T[], read: string, m
   const exactName = hits.find((h) => slug(h.name) === want);
   if (exactName && contained.length <= 1) return { exact: exactName, candidates: [] };
   return { candidates: hits.slice(0, 8) };
+}
+
+/**
+ * Retrouve un jeu d'après le texte que le téléphone a lu sur la boîte. Aucune IA ici, donc aucune certitude :
+ * on renvoie toujours une liste à confirmer, le produit dont tout le nom figure sur la boîte en premier.
+ */
+async function match(req: Request, env: Env, ctx: ExecutionContext) {
+  const body = (await req.json()) as { text?: unknown; title?: unknown; name?: unknown };
+  const str = (x: unknown, n: number) => (typeof x === 'string' ? x.trim().slice(0, n) : '');
+  const [name, title, text] = [str(body.name, 80), str(body.title, 80), str(body.text, 2000)];
+  if (name.length < 2 && title.length < 2) return null;
+  const core = keyWords(title || name).slice(0, 2).join(' ');
+  const queries = [...new Set([name, title, core].filter((q) => q.length > 1))];
+  const lists = await Promise.all(queries.map((q) => searchGames(q, env, ctx, 12).catch(() => [])));
+  const hits = rank([...new Map(lists.flat().map((h) => [h.url ?? h.name, h])).values()], title || name);
+  const read = [text, title, name].join(' ');
+  const best = pickExact(hits, read, title).exact ?? pickExact(hits, read, name).exact;
+  return { candidates: (best ? [best, ...hits.filter((h) => h !== best)] : hits).slice(0, 8), sure: !!best };
 }
 
 /** Remplace la photo par la jaquette officielle du produit exact (Philibert, sinon BoardGameGeek), ou propose des candidats. */
@@ -266,8 +309,8 @@ async function resolveExact(game: Record<string, unknown>, env: Env, ctx?: Execu
   };
 }
 
-async function identifyWith(env: Env, visionModel: string, image: string): Promise<Record<string, unknown>> {
-  const out = await env.AI.run(visionModel, {
+async function identifyWith(env: Env, visionModel: string, image: string, ip: string): Promise<Record<string, unknown>> {
+  const out = await runAi(env, ip, visionModel, {
     messages: [
       {
         role: 'user',
@@ -292,11 +335,20 @@ Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le
     max_tokens: 1000,
     temperature: 0.1,
     ...(visionModel.includes('gemma') ? { chat_template_kwargs: { enable_thinking: false } } : {}),
-  });
+  }, estimateNeurons(visionModel, 1600, 1000, 1500));
   const game = parseJsonLoose(textOf(out));
   if (typeof game.name === 'string' && game.name) return game;
   console.warn('Identification vide', JSON.stringify(out).slice(0, 800));
   return { name: '', confidence: 0, debug: JSON.stringify(out).slice(0, 600) };
+}
+
+/** Enregistre le signalement d'une réponse de Lumo (sans aucune donnée sur la personne). */
+async function report(req: Request, env: Env) {
+  const { question, text } = (await req.json()) as { question?: unknown; text?: unknown };
+  const reponse = typeof text === 'string' ? text.trim().slice(0, 4000) : '';
+  if (!reponse) return false;
+  await counterOf(env).report(typeof question === 'string' ? question.slice(0, 1000) : '', reponse);
+  return true;
 }
 
 export default {
@@ -304,6 +356,9 @@ export default {
     const { ok, headers } = corsHeaders(req.headers.get('Origin'), env);
     if (req.method === 'OPTIONS') return new Response(null, { headers });
     const path = new URL(req.url).pathname.replace(/\/$/, '');
+    const ip = req.headers.get('CF-Connecting-IP') ?? 'inconnue';
+    if (env.BURST && !(await env.BURST.limit({ key: networkOf(ip) })).success)
+      return json({ error: 'Trop de demandes à la fois, patientez une minute.' }, headers, 429);
 
     try {
       if (req.method === 'GET') {
@@ -327,20 +382,29 @@ export default {
       // Seule l'app (origines autorisées) peut consommer le quota gratuit.
       if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
 
-      if (path.endsWith('/chat')) return json(await chat(req, env, ctx), headers);
+      if (path.endsWith('/match')) {
+        const found = await match(req, env, ctx);
+        return found ? json(found, headers) : json({ error: 'Texte manquant' }, headers, 400);
+      }
+      if (/\/(chat|enrich|identify)$/.test(path) && STORE_APP.test(req.headers.get('Origin') ?? ''))
+        return json({ error: 'Cette IA est réservée à la version web.' }, headers, 403);
+
+      if (path.endsWith('/chat')) return json(await chat(req, env, ctx, ip), headers);
       if (path.endsWith('/enrich')) {
-        const game = await enrich(req, env);
+        const game = await enrich(req, env, ctx, ip);
         return game ? json({ game }, headers) : json({ error: 'Nom manquant' }, headers, 400);
       }
       if (path.endsWith('/identify')) {
-        const game = await identify(req, env, ctx);
+        const game = await identify(req, env, ctx, ip);
         return game ? json({ game }, headers) : json({ error: 'Image invalide' }, headers, 400);
       }
+      if (path.endsWith('/report')) return (await report(req, env)) ? json({ ok: true }, headers) : json({ error: 'Réponse manquante' }, headers, 400);
       return json({ error: 'Route inconnue' }, headers, 404);
     } catch (e) {
+      if (e instanceof QuotaError) return json({ error: e.message }, headers, 429);
       const msg = String((e as Error)?.message ?? e);
       if (/4006|neuron|quota|limit|429|3040|capacity/i.test(msg))
-        return json({ error: 'Lumo a atteint son quota gratuit du jour, réessayez demain.' }, headers, 429);
+        return json({ error: TOTAL_LIMIT_MESSAGE }, headers, 429);
       console.error('Erreur Lumo', msg);
       return json({ error: 'Lumo a rencontré une erreur, réessayez dans un instant.', detail: msg.slice(0, 300) }, headers, 502);
     }

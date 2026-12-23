@@ -1,6 +1,6 @@
 # 🎲 Ludothèque
 
-**Votre collection de jeux de société, sous la lune.** Une application web (PWA installable) en français, pensée pour devenir une app mobile iOS/Android sans réécriture. Dans l’esprit de Myludo, en plus rapide, plus beau et avec un vrai **tirage au sort**.
+**Votre collection de jeux de société, sous la lune.** Une application web (PWA installable) et des apps iPhone et Android, en français. Dans l’esprit de Myludo, en plus rapide, plus beau et avec un vrai **tirage au sort**.
 
 Conçu par [letempsdunsite](https://letempsdunsite.fr).
 
@@ -12,7 +12,7 @@ Conçu par [letempsdunsite](https://letempsdunsite.fr).
 | 🗂 **Classement automatique** | Chaque jeu est rangé tout seul par type (coopératif, ambiance, stratégie, familial, duel, solo, enquête…), par durée (express → long) et par complexité (léger, initié, expert). Vue « étagères auto » |
 | 🎲 **Tirage au sort** | Machine à sous animée avec 4 modes (équitable, les oubliés, coups de cœur, chaos), « qui est là ? », veto, tournoi de jeux en duels, désignation du premier joueur, jeu du jour |
 | ✨ **Ce soir on joue** | Suggestions selon joueurs, temps, âge du plus jeune, complexité, envie, avec un score de correspondance et ses raisons |
-| 🔮 **Lumo** | Compagnon IA : répond hors ligne (moteur local) ou via son IA gratuite Cloudflare Workers AI (nouveautés lues en direct sur Philibert, liens d’achat, reconnaissance des boîtes) |
+| 🔮 **Lumo** | Compagnon IA : utilise l’IA de l’utilisateur, celle du téléphone ou celle de la version web, et répond toujours, même sans IA (nouveautés lues en direct sur Philibert, liens d’achat, reconnaissance des boîtes) |
 | 📈 **Suivi** | Parties jouées, champions, prêts, liste d’envies, statistiques, sauvegarde/restauration JSON, export CSV |
 
 Les données restent **sur l’appareil** (IndexedDB). Aucun compte, aucun serveur obligatoire.
@@ -39,34 +39,36 @@ src/
 worker/        Cloudflare Worker de Lumo (Workers AI gratuit + nouveautés Philibert)
 ```
 
-## Application mobile
+## Apps iPhone et Android
 
-Le projet est prêt pour **Capacitor** (même code, même design) :
-
-```bash
-npm run cap:sync
-npx cap add ios        # une seule fois, nécessite Xcode
-npx cap add android    # une seule fois, nécessite Android Studio
-npx cap open ios
-```
-
-Identifiant d’app : `fr.letempsdunsite.ludotheque`. La persistance passe par `StorageAdapter` (`src/services/storage.ts`) : on peut brancher `@capacitor/preferences` ou SQLite sans toucher au reste. Pour une app Expo/React Native, réutilisez `src/core` tel quel.
-
-## Lumo IA (gratuite, sans clé API)
-
-Lumo tourne sur **Cloudflare Workers AI** (modèle Gemma 4, texte + photo), dans l’offre gratuite de Cloudflare (10 000 neurones par jour, largement suffisant pour une ludothèque). Aucune clé API, aucun abonnement.
-
-- `POST /chat` : conversation, avec la collection en contexte. Quand on parle de nouveautés ou d’achats, le Worker lit les pages *Nouveaux produits* et *À venir* de Philibert (cache 6 h) et les donne au modèle, avec les liens d’achat.
-- `POST /identify` : reconnaissance d’une boîte de jeu en photo.
-- `GET /news` : nouveautés Philibert lues en direct.
+Même code que le web, emballé par **Capacitor** (projets `ios/` et `android/`). Identifiant : `fr.letempsdunsite.ludotheque`. **Pour publier : [stores/PUBLIER.md](stores/PUBLIER.md).**
 
 ```bash
-cd worker
-npm install
-npx wrangler deploy
+npm run cap:sync       # Node 24 ou plus
+npx cap open ios       # Xcode 26 ou plus
+npx cap open android   # Android Studio
 ```
 
-L’adresse du Worker est intégrée à l’app au build (`VITE_LUMO_ENDPOINT`). On peut la remplacer dans **Réglages → Lumo IA**. Seules les origines listées dans `ALLOWED_ORIGINS` peuvent consommer le quota.
+Le workflow `Apps iPhone et Android` fabrique les deux apps, les lance dans un émulateur et un simulateur, puis vérifie le démarrage, la sauvegarde, la lecture d'une boîte et Lumo (`scripts/app-check.js`). `node scripts/store-visuels.mjs` refait les icônes et les captures.
+
+## Quelle IA répond ?
+
+| Priorité | IA | Où |
+|---|---|---|
+| 1 | **Celle de l'utilisateur**, branchée dans les Réglages (Mistral, OpenAI, Claude ou service compatible). La clé reste sur l'appareil. | Partout |
+| 2 | **Celle du téléphone** : Apple Intelligence ou Gemini Nano, gratuite et privée | Apps des stores |
+| 2 | **Workers AI** (Gemma 4), après accord et dans la limite gratuite | Version web seulement |
+| 3 | **Le moteur intégré**, sans IA | Partout |
+
+## Service Lumo (`worker/`)
+
+- `GET /news`, `GET /search`, `GET /ean`, `POST /match` : nouveautés et recherche de jeux, sans IA. `/match` part du texte lu sur une boîte et propose les jeux à confirmer.
+- `POST /chat`, `POST /identify`, `POST /enrich` : IA de la version web, refusée aux apps des stores.
+- `POST /report` : signalement d'une réponse d'IA.
+
+L'offre gratuite de Cloudflare donne 10 000 neurones par jour. `PERSON_LIMIT` et `TOTAL_LIMIT` (`worker/wrangler.toml`) plafonnent l'usage par personne et au total. Au-delà, Lumo répond sans IA.
+
+L'adresse du service est fixée à la fabrication (`VITE_LUMO_ENDPOINT`). Seules les origines de `ALLOWED_ORIGINS` sont servies.
 
 ## Déploiement
 

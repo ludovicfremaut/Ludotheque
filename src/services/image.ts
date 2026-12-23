@@ -1,3 +1,5 @@
+import { isNative, shareFile } from './native';
+
 /** Redimensionne une image (photo de boîte) en JPEG compact pour le stockage local. */
 export async function fileToCover(file: Blob, max = 640, quality = 0.82): Promise<string> {
   const url = URL.createObjectURL(file);
@@ -19,7 +21,8 @@ export async function fileToCover(file: Blob, max = 640, quality = 0.82): Promis
   }
 }
 
-export function download(filename: string, content: string, type = 'text/plain') {
+export async function download(filename: string, content: string, type = 'text/plain') {
+  if (isNative) return shareFile(filename, content);
   const blob = new Blob([content], { type });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);

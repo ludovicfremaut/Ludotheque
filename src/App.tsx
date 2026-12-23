@@ -35,7 +35,7 @@ const TABS = [
 export function Footer() {
   return (
     <footer className="footer">
-      <span>Ludothèque · vos données restent sur votre appareil</span>
+      <span>Ludothèque · votre collection reste sur votre appareil</span>
       <a href="https://letempsdunsite.fr" target="_blank" rel="noopener noreferrer">
         Conçu par <span>letempsdunsite</span>
       </a>

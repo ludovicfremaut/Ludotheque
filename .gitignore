@@ -7,6 +7,9 @@ dev-dist/
 .idea/
 .DS_Store
 *.log
-ios/
-android/
 worker/.wrangler/
+
+# Essais des apps sur GitHub Actions
+/captures/
+/build-ios/
+/build/

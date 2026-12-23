@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { decodeCsv, findByEan, fromCatalog, importCsv, isDuplicate, isValidEan, matchCatalogByName, mergeFound, searchCatalog, slugify, uid, type CatalogGame, type Game } from '../core';
 import { fileToCover } from '../services/image';
-import { enrichByName, identifyBox, lookupEanFull, lookupEanOnline, resolveLumoEndpoint, searchOnline, type EanHints, type OnlineHit } from '../services/lumoClient';
+import { canIdentify, enrich, identify, useAi } from '../services/ai';
+import { LUMO_ENDPOINT, lookupEanFull, lookupEanOnline, searchOnline, type EanHints, type OnlineHit } from '../services/lumoClient';
 const scanner = () => import('../services/scanner');
 import { catalog, store, useStore } from '../services/store';
 import { ask, Cover, Segment, toast } from '../ui/components';
@@ -51,9 +52,9 @@ async function resolveEan(code: string, endpoint: string, onStep: (s: string) =>
 
   let ai: Record<string, unknown> = {};
   if (endpoint) {
-    onStep(`« ${found.name} » trouvé, Lumo complète la fiche…`);
+    onStep(`« ${found.name} » trouvé, je complète la fiche…`);
     try {
-      const g = await enrichByName(endpoint, found.name, found.publisher);
+      const g = await enrich(found.name, found.publisher);
       if ((g.confidence ?? 0) >= 0.5) ai = g as Record<string, unknown>;
     } catch {
       /* quota ou réseau : on garde les données de la boutique */
@@ -69,7 +70,7 @@ export default function AddGame() {
   const [formKey, setFormKey] = useState(0);
   const [hints, setHints] = useState<EanHints | undefined>();
   const games = useStore((s) => s.games);
-  const endpoint = resolveLumoEndpoint(useStore((s) => s.settings.lumoEndpoint));
+  const endpoint = LUMO_ENDPOINT;
   const nav = useNavigate();
 
   const prefill = (g: Partial<Game>, h?: EanHints) => {
@@ -129,7 +130,7 @@ async function resolveOnline(hit: OnlineHit, endpoint: string, keepEan?: string)
   delete (shop as { source?: string }).source;
   const [sheet, ai] = await Promise.all([
     hit.ean ? lookupEanOnline(endpoint, hit.ean).catch(() => null) : Promise.resolve(null),
-    enrichByName(endpoint, hit.name, hit.publisher).catch(() => ({}) as Record<string, unknown>),
+    enrich(hit.name, hit.publisher).catch(() => ({}) as Record<string, unknown>),
   ]);
   if (sheet?.publisher) shop.publisher = sheet.publisher;
   const sure = ((ai as { confidence?: number }).confidence ?? 0) >= 0.5;
@@ -251,15 +252,17 @@ function ManualAdd({ draft, hints, endpoint, onPick, onSave, onPrefill }: { draf
   };
 
   /** Pré-remplit la fiche à partir du nom : catalogue intégré, sinon Lumo (IA gratuite). */
+  const { engine } = useAi();
+  const smart = engine === 'own' || engine === 'server';
   const fill = async () => {
     const n = name.trim();
     if (!n) return;
     const known = matchCatalogByName(catalog, n);
     if (known) return onPrefill({ ...known, id: '', ean: draft?.ean ?? known.ean });
-    if (!endpoint) return onPrefill({ ean: draft?.ean, name: n });
+    if (!smart) return onPrefill({ ean: draft?.ean, name: n });
     setBusy(true);
     try {
-      const g = await enrichByName(endpoint, n);
+      const g = await enrich(n);
       if ((g.confidence ?? 0) < 0.5) toast('Lumo ne connaît pas ce jeu avec certitude : complétez la fiche');
       onPrefill({ ...mergeFound({ name: (g.confidence ?? 0) >= 0.5 ? undefined : n, ean: draft?.ean }, (g.confidence ?? 0) >= 0.5 ? (g as Record<string, unknown>) : {}), id: '' });
     } catch (e) {
@@ -312,10 +315,10 @@ function ManualAdd({ draft, hints, endpoint, onPick, onSave, onPrefill }: { draf
         >
           <input className="input grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom du jeu, ex. Room 25" aria-label="Nom du jeu à pré-remplir" style={{ width: 'auto' }} />
           <button className="btn primary" type="submit" disabled={busy || !name.trim()}>
-            {busy ? 'Lumo cherche…' : 'Pré-remplir'}
+            {busy ? 'Lumo cherche…' : smart ? 'Pré-remplir' : 'Créer la fiche'}
           </button>
         </form>
-        <p className="faint">{endpoint ? 'Lumo remplit joueurs, durée, âge, complexité et catégories : vérifiez avant d’enregistrer.' : 'Activez Lumo dans les Réglages pour remplir la fiche automatiquement.'}</p>
+        <p className="faint">{smart ? 'Lumo remplit joueurs, durée, âge, complexité et catégories : vérifiez avant d’enregistrer.' : 'Le nom est repris dans la fiche, à compléter à la main.'}</p>
       </section>
       <section className="glass card stack">
         <h3>{draft?.name ? `Compléter « ${draft.name} »` : 'Saisie libre'}</h3>
@@ -468,13 +471,13 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
       if (r.kind === 'prefill') toast(`Trouvé sur ${r.from} : vérifiez la fiche`);
       return onPrefill({ ...r.game, image: r.game.image ?? (await fileToCover(f)) }, r.kind === 'unknown' ? r.hints : undefined);
     }
-    if (!endpoint) {
+    if (!canIdentify()) {
       setBusy('');
-      return toast('Aucun code-barres lisible, et Lumo IA n’est pas branché (Réglages → Lumo IA).');
+      return toast('Aucun code-barres lisible sur cette photo : tapez le nom du jeu');
     }
     setBusy('Lumo observe la boîte…');
     try {
-      const g = await identifyBox(endpoint, await fileToCover(f, 1280, 0.85));
+      const g = await identify(await fileToCover(f, 1280, 0.85));
       setBusy('');
       if (!g.name) {
         toast('Lumo n’a pas reconnu la boîte. Reprenez-la de face, titre bien lisible, ou tapez son nom.');
@@ -485,7 +488,7 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
         // Pas de certitude : on ne choisit pas à la place de l'utilisateur (base, édition et extension sont différentes).
         const photo = await fileToCover(f);
         if (candidates?.length)
-          return onPrefill({ image: photo }, { suggestions: candidates, title: `Lumo hésite (il a lu « ${g.name} »). Choisissez le jeu exact ci-dessous, ou tapez son nom.` });
+          return onPrefill({ image: photo }, { suggestions: candidates, title: `Sur la boîte, j’ai lu « ${g.name} ». Choisissez le jeu exact ci-dessous, ou tapez son nom.` });
         toast(`Lumo pense à « ${g.name} », sans certitude : vérifiez le nom`);
         return onPrefill({ ...found, image: photo });
       }
@@ -544,7 +547,7 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
       <section className="glass card stack">
         <h3>Comment ça marche</h3>
         <p className="faint">1. Si le dos de la boîte est visible, le code-barres est lu directement sur la photo.</p>
-        <p className="faint">2. Sinon, Lumo (IA) reconnaît le jeu sur la face avant et pré-remplit la fiche{endpoint ? '.' : ' : activez-le dans les Réglages.'}</p>
+        <p className="faint">2. Sinon, Lumo lit le titre sur la face avant et retrouve le jeu.</p>
         <p className="faint">3. La photo devient la jaquette du jeu, stockée sur votre appareil.</p>
         {image && !busy && (
           <button className="btn" onClick={() => onPrefill({ image })}>
@@ -593,7 +596,7 @@ function CsvAdd() {
       >
         📄 Déposer un fichier .csv ou cliquer pour choisir
       </div>
-      <input ref={input} type="file" accept=".csv,text/csv,.txt" hidden onChange={(e) => {
+      <input ref={input} type="file" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain,.txt" hidden onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = '';
           if (f) void read(f);

@@ -47,7 +47,7 @@ export default function Home() {
             ['📷', 'Scan & photo', 'Code-barres EAN ou photo de la boîte, Lumo reconnaît le jeu.'],
             ['🎲', 'Tirage au sort', 'Une machine à sous qui choisit le jeu du soir selon vos critères.'],
             ['✨', 'Ce soir on joue', 'Nombre de joueurs, durée, âge, envie : un score de correspondance pour chaque jeu.'],
-            ['🔮', 'Lumo', 'Votre compagnon IA propose les nouveautés à acheter, avec lien Philibert.'],
+            ['🔮', 'Lumo', 'Votre compagnon de table propose les nouveautés à acheter, avec lien Philibert.'],
           ].map(([i, t, d]) => (
             <div key={t} className="glass card stack" style={{ gap: 6 }}>
               <span style={{ fontSize: '1.8rem' }}>{i}</span>

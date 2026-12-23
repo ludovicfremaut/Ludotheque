@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Exports CSV et JSON partagés, et photo en cours de prise. -->
+    <cache-path name="partage" path="." />
+    <external-files-path name="photos" path="." />
+</paths>

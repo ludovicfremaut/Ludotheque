@@ -1,14 +1,13 @@
 import type { Game } from '../core';
 
-/** Adresse du Lumo gratuit (Cloudflare Workers AI) utilisée quand aucune n'est saisie dans les Réglages. */
-export const DEFAULT_LUMO_ENDPOINT: string = import.meta.env.VITE_LUMO_ENDPOINT || '';
-
-/** Adresse effective : celle des Réglages, sinon l'adresse par défaut. */
-export const resolveLumoEndpoint = (custom?: string) => (custom ?? '').trim() || DEFAULT_LUMO_ENDPOINT;
+/** Service en ligne de l'app, fixé à la fabrication : nouveautés, codes-barres, recherche, et IA de la version web. */
+export const LUMO_ENDPOINT: string = (import.meta.env.VITE_LUMO_ENDPOINT || '').replace(/\/$/, '');
 
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  /** Réponse écrite par une IA (et non par le moteur intégré) : elle peut être signalée. */
+  ai?: boolean;
 }
 
 const compact = (games: Game[]) =>
@@ -18,11 +17,35 @@ export async function askLumo(endpoint: string, messages: ChatMessage[], games: 
   const res = await fetch(`${endpoint.replace(/\/$/, '')}/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages, collection: compact(games) }),
+    body: JSON.stringify({ messages: messages.slice(-12).map(({ role, content }) => ({ role, content })), collection: compact(games) }),
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? 'Lumo est injoignable');
   return data.text;
+}
+
+/** Signale une réponse déplacée ou fausse de l'IA, sans quitter l'app. */
+export async function reportAnswer(endpoint: string, question: string, text: string) {
+  const res = await fetch(`${endpoint}/report`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, text }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!res.ok) throw new Error('Signalement impossible');
+}
+
+/** Cherche en boutique le jeu dont on a lu le texte sur la boîte (aucune IA). */
+export async function matchBox(endpoint: string, read: { text: string; title: string; name: string }): Promise<{ candidates: OnlineHit[]; sure?: boolean }> {
+  const res = await fetch(`${endpoint}/match`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(read),
+    signal: AbortSignal.timeout(25000),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? 'Recherche en ligne impossible');
+  return { candidates: data.candidates ?? [], sure: data.sure };
 }
 
 export interface IdentifiedBox extends Partial<Game> {
