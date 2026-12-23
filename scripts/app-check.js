@@ -13,7 +13,8 @@ const { PhoneAi } = window.Capacitor.Plugins;
 const report = { platform: window.Capacitor.getPlatform() };
 
 // Au premier lancement l'étagère est vide ; au second, la collection doit être encore là.
-report.first = !!(await until('démo ou collection', () => button(/démo/) || (has(/20 jeux sur l/) && 'saved'), 8000)?.click);
+await until('démo ou collection', () => button(/démo/) || has(/20 jeux sur l/));
+report.first = !!button(/démo/);
 if (report.first) {
   button(/démo/).click();
   await until('collection de démonstration', () => has(/20 jeux sur l/));
@@ -40,6 +41,7 @@ if (!lines.some((l) => /akropolis/i.test(l.text) && l.height > 0.1)) throw new E
 location.hash = '#/lumo';
 const chip = await until('Lumo', () => button(/Mes stats/));
 report.engine = document.querySelector('.eyebrow').textContent;
+if (/IA connectée/.test(report.engine)) throw new Error('L’app des stores ne doit pas utiliser l’IA de la version web');
 chip.click();
 await until('réponse de Lumo', () => has(/20 jeux, /));
 
