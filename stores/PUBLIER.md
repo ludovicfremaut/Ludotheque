@@ -14,10 +14,10 @@ L'app affiche des jaquettes et des informations venant de Philibert et de BoardG
 1. Créer un compte développeur : <https://play.google.com/console/signup> (25 $ une seule fois, vérification d'identité).
    - Un compte **professionnel** demande un numéro D-U-N-S (gratuit, délai variable) et évite l'étape des testeurs.
    - Un compte **personnel** récent doit faire tester l'app par **12 personnes pendant 14 jours d'affilée** avant la mise en ligne.
-2. Créer la clé d'envoi, une seule fois, sur un ordinateur avec Java, et la garder en lieu sûr :
+2. Créer la clé d'envoi, une seule fois (par exemple dans [Google Cloud Shell](https://shell.cloud.google.com)), et la garder en lieu sûr :
    ```bash
    keytool -genkeypair -v -keystore envoi.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
-   base64 -i envoi.jks
+   base64 -w0 envoi.jks
    ```
 3. Ajouter les secrets du dépôt (*Settings → Secrets and variables → Actions*) : `ANDROID_KEYSTORE_BASE64` (le résultat de la commande précédente) et `ANDROID_KEYSTORE_PASSWORD`.
 4. Lancer *Actions → Apps iPhone et Android → Run workflow* sur `dev`, en cochant **Signer et envoyer aux stores**. Télécharger l'artefact `google-play`.

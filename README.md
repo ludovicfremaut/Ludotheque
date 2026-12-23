@@ -45,7 +45,7 @@ Même code que le web, emballé par **Capacitor** (projets `ios/` et `android/`)
 
 ```bash
 npm run cap:sync       # Node 24 ou plus
-npx cap open ios       # Xcode 27
+npx cap open ios       # Xcode 26 ou plus
 npx cap open android   # Android Studio
 ```
 
