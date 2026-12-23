@@ -137,15 +137,16 @@ async function resolveOnline(hit: OnlineHit, endpoint: string, keepEan?: string)
 }
 
 const SOURCE_LABEL: Record<string, string> = { philibert: 'Philibert', upcitemdb: 'UPCitemdb', openproductsfacts: 'Open Products Facts', lumo: 'Serveur Lumo' };
-const STATUS_LABEL = { found: 'trouvé', absent: 'absent', down: 'indisponible pour le moment' } as const;
+const STATUS_LABEL = { found: 'trouvé', absent: 'absent', down: 'indisponible' } as const;
 
 /** Explique un code-barres non trouvé : ce que chaque source a répondu. */
 export function EanDiagnostic({ ean, tried }: { ean: string; tried?: EanHints['tried'] }) {
-  const down = tried?.some((t) => t.status === 'down');
+  // UPCitemdb (base américaine, quota d'essai) est souvent saturé : seule une panne d'une source principale change le conseil.
+  const down = tried?.some((t) => t.status === 'down' && t.source !== 'upcitemdb');
   return (
     <div className="stack" style={{ gap: 4 }}>
       <p className="faint" style={{ margin: 0 }}>
-        ✓ Code <b>{ean}</b> bien lu (clé de contrôle correcte). Catalogue intégré : absent
+        ✓ Code <b>{ean}</b> valide (clé de contrôle correcte). Catalogue intégré : absent
         {tried?.map((t) => ` · ${SOURCE_LABEL[t.source] ?? t.source} : ${STATUS_LABEL[t.status]}`).join('')}.
       </p>
       <p className="faint" style={{ margin: 0 }}>
@@ -280,6 +281,7 @@ function ManualAdd({ draft, hints, endpoint, onPick, onSave, onPrefill }: { draf
             </span>
           </p>
         )}
+        {unknownCode && <EanDiagnostic ean={draft!.ean!} tried={hints?.tried} />}
         {!unknownCode && !!hints?.suggestions.length && hints.title && <p><b>{hints.title}</b></p>}
         {!!hints?.suggestions.length && (unknownCode || hints.title) && (
           <div className="glass suggest-list" style={{ position: 'static' }}>

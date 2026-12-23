@@ -224,7 +224,8 @@ export async function lookupEanDetailed(raw: string, ctx?: ExecutionContext): Pr
   const out = { game, tried };
 
   // Un « introuvable » n'est gardé en cache que si toutes les sources ont vraiment répondu.
-  const complete = tried.every((t) => t.status !== 'down');
+  // (UPCitemdb, offre d'essai souvent saturée, ne bloque pas la mise en cache.)
+  const complete = tried.every((t) => t.status !== 'down' || t.source === 'upcitemdb');
   if (game || complete) {
     const put = cache.put(key, new Response(JSON.stringify(out), { headers: { 'Cache-Control': `max-age=${game ? 2592000 : 86400}` } }));
     if (ctx) ctx.waitUntil(put);
@@ -292,6 +293,6 @@ export async function eanHints(raw: string, search: (q: string) => Promise<Searc
   const mine = all.filter((h) => h.url?.includes(`/fr/${brandSlug}/`));
   // Jeux de base d'abord, chacun trié par proximité du code.
   const rest = (mine.length ? mine : all).filter((h) => !closeHits.some((c) => c.url === h.url)).sort((a, b) => ext(a) - ext(b) || dist(a) - dist(b));
-  const suggestions = [...closeHits.filter((h) => !/sticker|insert|sleeve|pochette|rangement/i.test(h.name)), ...rest].slice(0, 20);
+  const suggestions = [...closeHits.filter((h) => !/sticker|insert|sleeve|pochette|rangement/i.test(h.name)), ...rest].slice(0, 12);
   return { publisher, suggestions };
 }
