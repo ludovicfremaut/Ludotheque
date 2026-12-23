@@ -50,11 +50,26 @@ const decode = (s: string) =>
 
 async function get(url: string, timeoutMs = 8000): Promise<Response | null> {
   try {
-    const res = await fetch(url, { headers: HEADERS, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
-    return res.ok ? res : null;
+    return await getStrict(url, timeoutMs);
   } catch {
     return null;
   }
+}
+
+/** Source injoignable, saturée ou en panne (à distinguer d'un « code absent »). */
+export class SourceDown extends Error {}
+
+/** Comme get(), mais lève SourceDown si la source ne répond pas correctement (réseau, 429, 5xx). */
+async function getStrict(url: string, timeoutMs = 8000): Promise<Response | null> {
+  let res: Response;
+  try {
+    res = await fetch(url, { headers: HEADERS, redirect: 'follow', signal: AbortSignal.timeout(timeoutMs) });
+  } catch (e) {
+    throw new SourceDown(String((e as Error)?.message ?? e));
+  }
+  if (res.ok) return res;
+  if (res.status === 404) return null;
+  throw new SourceDown(`HTTP ${res.status}`);
 }
 
 /* ---------------------------------------------------------------- Philibert */
@@ -116,7 +131,7 @@ export function parsePhilibertProduct(html: string, url: string): Omit<EanGame, 
 }
 
 async function fromPhilibert(code: string): Promise<EanGame | null> {
-  const res = await get(`${PHILIBERT}/fr/recherche?search_query=${code}`);
+  const res = await getStrict(`${PHILIBERT}/fr/recherche?search_query=${code}`);
   if (!res) return null;
   const results = philibertResults(await res.text());
   // La recherche est approximative : on ne garde que la fiche dont l'EAN est exactement celui scanné.
@@ -144,16 +159,16 @@ async function fromPhilibert(code: string): Promise<EanGame | null> {
 /* ------------------------------------------------------- bases publiques */
 
 async function fromUpcItemDb(code: string): Promise<EanGame | null> {
-  const res = await get(`https://api.upcitemdb.com/prod/trial/lookup?upc=${code}`, 6000);
+  const res = await getStrict(`https://api.upcitemdb.com/prod/trial/lookup?upc=${code}`, 6000);
   if (!res) return null;
-  const data = (await res.json()) as { items?: { title?: string; brand?: string; images?: string[] }[] };
+  const data = (await res.json()) as { code?: string; items?: { title?: string; brand?: string; images?: string[] }[] };
   const item = data.items?.[0];
   if (!item?.title) return null;
   return { ean: code, name: cleanTitle(item.title), publisher: item.brand || undefined, image: item.images?.[0], source: 'upcitemdb' };
 }
 
 async function fromOpenProductsFacts(code: string): Promise<EanGame | null> {
-  const res = await get(`https://world.openproductsfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_fr,brands,image_front_url`, 6000);
+  const res = await getStrict(`https://world.openproductsfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_fr,brands,image_front_url`, 6000);
   if (!res) return null;
   const data = (await res.json()) as { status?: number; product?: { product_name?: string; product_name_fr?: string; brands?: string; image_front_url?: string } };
   const p = data.product;
@@ -173,22 +188,54 @@ export function cleanTitle(t: string) {
 
 /* ----------------------------------------------------------------- entrée */
 
-export async function lookupEan(raw: string, ctx?: ExecutionContext): Promise<EanGame | null> {
+export type SourceName = 'philibert' | 'upcitemdb' | 'openproductsfacts';
+/** Ce que chaque source a répondu, pour expliquer un échec à l'utilisateur. */
+export type Tried = { source: SourceName; status: 'found' | 'absent' | 'down' }[];
+
+async function probe(source: SourceName, run: () => Promise<EanGame | null>, tried: Tried) {
+  try {
+    const g = await run();
+    tried.push({ source, status: g ? 'found' : 'absent' });
+    return g;
+  } catch {
+    tried.push({ source, status: 'down' });
+    return null;
+  }
+}
+
+export async function lookupEanDetailed(raw: string, ctx?: ExecutionContext): Promise<{ game: EanGame | null; tried: Tried }> {
   const code = digitsOf(raw);
-  if (code.length < 8 || code.length > 14) return null;
+  if (code.length < 8 || code.length > 14) return { game: null, tried: [] };
   const cache = (caches as unknown as { default: Cache }).default;
-  const key = new Request(`https://lumo.cache/ean-v1/${code.replace(/^0+/, '')}`);
+  const key = new Request(`https://lumo.cache/ean-v2/${code.replace(/^0+/, '')}`);
   const hit = await cache.match(key);
-  if (hit) return (await hit.json()) as EanGame | null;
+  if (hit) return (await hit.json()) as { game: EanGame | null; tried: Tried };
 
-  // Philibert d'abord (fiche la plus complète), les bases publiques en parallèle comme filet.
-  const fallbacks = Promise.all([fromUpcItemDb(code).catch(() => null), fromOpenProductsFacts(code).catch(() => null)]);
-  const game = (await fromPhilibert(code).catch(() => null)) ?? (await fallbacks).find(Boolean) ?? null;
+  // Toutes les sources en parallèle (plus rapide) ; Philibert a la priorité car sa fiche est la plus complète.
+  const tried: Tried = [];
+  const [phil, upc, opf] = await Promise.all([
+    probe('philibert', () => fromPhilibert(code), tried),
+    probe('upcitemdb', () => fromUpcItemDb(code), tried),
+    probe('openproductsfacts', () => fromOpenProductsFacts(code), tried),
+  ]);
+  const game = phil ?? upc ?? opf ?? null;
+  const order: SourceName[] = ['philibert', 'upcitemdb', 'openproductsfacts'];
+  tried.sort((a, b) => order.indexOf(a.source) - order.indexOf(b.source));
+  const out = { game, tried };
 
-  const put = cache.put(key, new Response(JSON.stringify(game), { headers: { 'Cache-Control': `max-age=${game ? 2592000 : 86400}` } }));
-  if (ctx) ctx.waitUntil(put);
-  else await put;
-  return game;
+  // Un « introuvable » n'est gardé en cache que si toutes les sources ont vraiment répondu.
+  // (UPCitemdb, offre d'essai souvent saturée, ne bloque pas la mise en cache.)
+  const complete = tried.every((t) => t.status !== 'down' || t.source === 'upcitemdb');
+  if (game || complete) {
+    const put = cache.put(key, new Response(JSON.stringify(out), { headers: { 'Cache-Control': `max-age=${game ? 2592000 : 86400}` } }));
+    if (ctx) ctx.waitUntil(put);
+    else await put;
+  }
+  return out;
+}
+
+export async function lookupEan(raw: string, ctx?: ExecutionContext): Promise<EanGame | null> {
+  return (await lookupEanDetailed(raw, ctx)).game;
 }
 
 /* ------------------------------------------------ code inconnu : piste éditeur */
@@ -220,21 +267,32 @@ export async function eanHints(raw: string, search: (q: string) => Promise<Searc
   const code = digitsOf(raw);
   const res = await get(`${PHILIBERT}/fr/recherche?search_query=${code}`);
   if (!res) return { suggestions: [] };
-  const near = philibertResults(await res.text())
+  const html = await res.text();
+  const near = philibertResults(html)
     .filter((r) => r.ean && commonPrefix(r.ean, code) >= 7)
-    .sort((a, b) => commonPrefix(b.ean!, code) - commonPrefix(a.ean!, code));
+    .sort((a, b) => commonPrefix(b.ean!, code) - commonPrefix(a.ean!, code) || Math.abs(Number(a.ean) - Number(code)) - Math.abs(Number(b.ean) - Number(code)));
   const brandSlug = near[0] && /\/fr\/([^/]+)\//.exec(near[0].url)?.[1];
   if (!brandSlug) return { suggestions: [] };
   // Nom lisible de l'éditeur : celui affiché sur une fiche, sinon le segment d'adresse.
   let publisher = brandSlug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   const page = await get(near[0].url);
   if (page) publisher = parsePhilibertProduct(await page.text(), near[0].url).publisher ?? publisher;
+  // Produits au code le plus proche (souvent la même gamme ou une autre édition), puis le reste de l'éditeur.
+  const closeHits: SearchHitLite[] = [];
+  for (const r of near.slice(0, 8)) {
+    const m = /\/\d+-([a-z0-9-]+?)-\d{8,14}\.html$/.exec(r.url);
+    const thumb = new RegExp(`src="([^"]+${r.ean}[^"]*\\.jpg)"`).exec(html)?.[1];
+    if (m) closeHits.push({ name: m[1].replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase()), url: r.url, ean: r.ean, image: thumb?.replace('-large_default/', '-thickbox_default/') });
+  }
+  const titled = new Map([...html.matchAll(/product-card__title[^>]*href="([^"]+)"[^>]*>([^<]+)</g)].map((m) => [m[1].startsWith('/') ? PHILIBERT + m[1] : m[1], decode(m[2])]));
+  for (const h of closeHits) h.name = titled.get(h.url!) ?? h.name;
   const all = await search(publisher);
   const prefix = code.slice(0, 7);
   const dist = (h: SearchHitLite) => (h.ean?.startsWith(prefix) ? Math.abs(Number(h.ean) - Number(code)) : Number.MAX_SAFE_INTEGER);
   const ext = (h: SearchHitLite) => (/extension|expansion|pack|booster|promo|bandits?\b|tapis|playmat/i.test(h.name) ? 1 : 0);
   const mine = all.filter((h) => h.url?.includes(`/fr/${brandSlug}/`));
   // Jeux de base d'abord, chacun trié par proximité du code.
-  const suggestions = (mine.length ? mine : all).sort((a, b) => ext(a) - ext(b) || dist(a) - dist(b)).slice(0, 20);
+  const rest = (mine.length ? mine : all).filter((h) => !closeHits.some((c) => c.url === h.url)).sort((a, b) => ext(a) - ext(b) || dist(a) - dist(b));
+  const suggestions = [...closeHits.filter((h) => !/sticker|insert|sleeve|pochette|rangement/i.test(h.name)), ...rest].slice(0, 12);
   return { publisher, suggestions };
 }
