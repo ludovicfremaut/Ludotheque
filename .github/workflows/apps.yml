@@ -66,8 +66,11 @@ jobs:
           if-no-files-found: ignore
 
   ios:
-    # Mac Intel : les machines arm64 gratuites de GitHub sont souvent saturées.
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-26, macos-26-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -84,11 +87,12 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build-ios \
             CODE_SIGNING_ALLOWED=NO build | grep -E 'error|warning: .*(PhoneAi|App/)|BUILD' 
       - name: Lancer et vérifier l'app
+        timeout-minutes: 15
         run: bash scripts/app-check-ios.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: captures-iphone
+          name: captures-iphone-${{ matrix.mac }}
           path: captures
           if-no-files-found: ignore
 

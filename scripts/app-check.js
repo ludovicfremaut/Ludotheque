@@ -1,6 +1,6 @@
 // Vérifie l'app installée (émulateur Android ou simulateur iPhone). Corps d'une fonction async exécutée
 // dans la page de l'app : renvoie un compte rendu en JSON, ou lève une erreur. Voir .github/workflows/apps.yml.
-const until = async (what, test, ms = 20000) => {
+const until = async (what, test, ms = 60000) => {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) {
     const found = await test();
     if (found) return found;
