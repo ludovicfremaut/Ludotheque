@@ -7,3 +7,10 @@ a { color: #a5b4fc; }
 .date { color: #a3a9c9; }
 table { border-collapse: collapse; width: 100%; }
 th, td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid #262d52; }
+@media (max-width: 640px) {
+  table, tbody, tr, td { display: block; }
+  tr:first-child { display: none; }
+  td { border: 0; padding: 4px 0; }
+  td:first-child { font-weight: 600; }
+  tr { padding: 12px 0; border-bottom: 1px solid #ffffff22; }
+}
