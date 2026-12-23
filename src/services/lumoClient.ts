@@ -80,13 +80,18 @@ export interface EanHints {
   suggestions: OnlineHit[];
   /** Message affiché au-dessus des suggestions (sinon : message « code inconnu »). */
   title?: string;
+  /** Réponse de chaque source interrogée, pour expliquer un échec. */
+  tried?: EanTried;
 }
+
+/** Ce que chaque source a répondu pour un code-barres. */
+export type EanTried = { source: string; status: 'found' | 'absent' | 'down' }[];
 
 export async function lookupEanFull(endpoint: string, code: string): Promise<{ game: EanHit | null } & Partial<EanHints>> {
   const res = await fetch(`${endpoint.replace(/\/$/, '')}/ean?code=${encodeURIComponent(code)}`, { signal: AbortSignal.timeout(25000) });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? 'Recherche du code-barres impossible');
-  return { game: data.game ?? null, publisher: data.publisher, suggestions: data.suggestions ?? [] };
+  return { game: data.game ?? null, publisher: data.publisher, suggestions: data.suggestions ?? [], tried: data.tried ?? [] };
 }
 
 export const lookupEanOnline = async (endpoint: string, code: string) => (await lookupEanFull(endpoint, code)).game;
@@ -119,9 +124,18 @@ export interface OnlineHit extends Partial<Game> {
   source: 'philibert' | 'bgg';
 }
 
+/** Résultats déjà reçus pendant la session : un retour arrière ou une recherche répétée s'affiche aussitôt. */
+const searchCache = new Map<string, OnlineHit[]>();
+
 export async function searchOnline(endpoint: string, q: string, signal?: AbortSignal): Promise<OnlineHit[]> {
+  const key = q.trim().toLowerCase();
+  const cached = searchCache.get(key);
+  if (cached) return cached;
   const res = await fetch(`${endpoint.replace(/\/$/, '')}/search?q=${encodeURIComponent(q)}`, { signal: signal ?? AbortSignal.timeout(15000) });
   const data = await res.json();
   if (!res.ok) throw new Error(data.error ?? 'Recherche en ligne impossible');
-  return data.items ?? [];
+  const items: OnlineHit[] = data.items ?? [];
+  if (searchCache.size > 200) searchCache.clear();
+  searchCache.set(key, items);
+  return items;
 }

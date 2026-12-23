@@ -17,7 +17,7 @@
  *  POST /report    { question, text }       → { ok }    signalement d'une réponse de l'IA
  */
 
-import { eanHints, lookupEan } from './ean';
+import { eanHints, lookupEanDetailed } from './ean';
 import { collectionLines, estimateNeurons, networkOf, TOTAL_LIMIT_MESSAGE } from './quota-core';
 import { counterOf, QuotaError, runAi, type QuotaEnv } from './quota';
 import { parsePhilibertSearch, rank, searchGames, slug, type SearchHit } from './search';
@@ -370,11 +370,11 @@ export default {
         if (path.endsWith('/ean')) {
           if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
           const code = new URL(req.url).searchParams.get('code') ?? '';
-          const game = await lookupEan(code, ctx);
-          if (game) return json({ game }, headers);
+          const { game, tried } = await lookupEanDetailed(code, ctx);
+          if (game) return json({ game, tried }, headers);
           // Code inconnu partout : on propose les jeux de l'éditeur identifié par le préfixe du code.
           const hints = await eanHints(code, (q) => searchGames(q, env, ctx, 40, false)).catch(() => ({ suggestions: [] }));
-          return json({ game: null, ...hints }, headers);
+          return json({ game: null, tried, ...hints }, headers);
         }
         return json({ ok: true, name: 'Lumo', model: MODEL }, headers);
       }
