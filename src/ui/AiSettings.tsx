@@ -109,7 +109,8 @@ export default function AiSettings() {
               Clé API
               <input className="input" type="password" required autoComplete="off" value={key} onChange={(e) => (setKey(e.target.value), reset())} />
             </label>
-            {p.keys && (
+            {/* iPhone : pas de lien vers un site où l'on peut acheter du crédit (règle 3.1.1 de l'App Store). */}
+            {p.keys && (!isNative || isAndroid) && (
               <a href={p.keys} target="_blank" rel="noopener noreferrer">
                 Obtenir une clé {p.label} ↗
               </a>

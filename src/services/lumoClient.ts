@@ -131,8 +131,13 @@ export async function searchOnline(endpoint: string, q: string, signal?: AbortSi
   const key = q.trim().toLowerCase();
   const cached = searchCache.get(key);
   if (cached) return cached;
-  const res = await fetch(`${endpoint.replace(/\/$/, '')}/search?q=${encodeURIComponent(q)}`, { signal: signal ?? AbortSignal.timeout(15000) });
-  const data = await res.json();
+  // Serveur muet : la recherche s'arrête au bout de 15 s, même si l'appelant a son propre signal d'annulation.
+  const ctrl = new AbortController();
+  const stop = () => ctrl.abort();
+  signal?.addEventListener('abort', stop, { once: true });
+  const timer = setTimeout(stop, 15000);
+  const res = await fetch(`${endpoint.replace(/\/$/, '')}/search?q=${encodeURIComponent(q)}`, { signal: ctrl.signal });
+  const data = await res.json().finally(() => (clearTimeout(timer), signal?.removeEventListener('abort', stop)));
   if (!res.ok) throw new Error(data.error ?? 'Recherche en ligne impossible');
   const items: OnlineHit[] = data.items ?? [];
   if (searchCache.size > 200) searchCache.clear();

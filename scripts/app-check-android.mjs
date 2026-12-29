@@ -1,4 +1,5 @@
-// Pilote l'app dans l'émulateur Android par le débogage de sa WebView, et lance scripts/app-check.js deux fois.
+// Pilote l'app dans l'émulateur Android par le débogage de sa WebView, lance scripts/app-check.js deux fois,
+// puis scripts/app-check-offline.js en mode avion.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -45,6 +46,15 @@ try {
     photo(first ? 'android-1-premier-lancement' : 'android-2-relance');
     if (report.first !== first) throw new Error('La collection n’a pas été gardée entre deux lancements');
   }
+  // Troisième lancement en mode avion : Wi-Fi et données coupés, app relancée de zéro.
+  const offline = readFileSync(new URL('app-check-offline.js', import.meta.url), 'utf8');
+  sh(`am force-stop ${APP}`);
+  sh('cmd connectivity airplane-mode enable');
+  sh('svc wifi disable; svc data disable');
+  await wait(5000);
+  sh(`am start -W -n ${APP}/.MainActivity`);
+  console.log(await run(`(async () => {${offline}\n})()`));
+  photo('android-3-mode-avion');
 } catch (e) {
   photo('android-erreur');
   console.log(adb('logcat', '-d', '-t', '400', '*:W').toString());
