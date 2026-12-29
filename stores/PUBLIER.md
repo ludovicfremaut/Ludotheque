@@ -4,7 +4,7 @@ Le code, les icônes, les captures, les textes et la fabrication automatique son
 
 ## 1. Avant tout : les droits sur les données
 
-L'app affiche des jaquettes et des informations venant de Philibert et de BoardGameGeek. Apple et Google peuvent demander la preuve que l'app a le droit de les montrer.
+L'app affiche des jaquettes et des informations venant de Philibert et de BoardGameGeek. Apple ([règle 5.2.2](https://developer.apple.com/app-store/review/guidelines/)) et Google ([propriété intellectuelle](https://support.google.com/googleplay/android-developer/answer/9888072?hl=en)) peuvent en demander la preuve. **Sans ces accords, ne pas envoyer cette version aux stores.** Le fichier robots.txt de Philibert interdit aussi aux robots ses pages de recherche, que le serveur lit.
 
 - **Philibert** : demander un accord écrit (l'app renvoie des acheteurs vers la boutique, c'est un bon argument).
 - **BoardGameGeek** : enregistrer l'app et obtenir un accès à leur API : <https://boardgamegeek.com/using_the_xml_api>.
@@ -21,7 +21,7 @@ L'app affiche des jaquettes et des informations venant de Philibert et de BoardG
    ```
 3. Ajouter les secrets du dépôt (*Settings → Secrets and variables → Actions*) : `ANDROID_KEYSTORE_BASE64` (le résultat de la commande précédente) et `ANDROID_KEYSTORE_PASSWORD`.
 4. Lancer *Actions → Apps iPhone et Android → Run workflow* sur `dev`, en cochant **Signer et envoyer aux stores**. Télécharger l'artefact `google-play`.
-5. Dans la console, créer l'app, remplir la fiche avec [fiche.md](fiche.md) et [captures/](captures/), puis déposer le fichier `.aab` dans *Tests → Tests fermés*.
+5. Dans la console, vérifier son identité, créer l'app, contrôler que son nom de paquet est [enregistré](https://support.google.com/googleplay/android-developer/answer/16984799?hl=en), remplir la fiche avec [fiche.md](fiche.md) et [captures/](captures/), puis déposer le fichier `.aab` dans *Tests → Tests fermés*.
 
 ## 3. App Store
 

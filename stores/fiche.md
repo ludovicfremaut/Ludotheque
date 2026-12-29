@@ -62,13 +62,15 @@
 ### App Store
 
 - **Autre contenu utilisateur** : collecté, **non lié** à l'identité, pas de suivi, usage « Fonctionnalité de l'app ». C'est le signalement d'une réponse de Lumo.
-- Rien d'autre : la collection reste sur l'appareil et les recherches sont traitées sans être conservées.
+- **Historique de recherche** : collecté, **non lié** à l'identité, pas de suivi, usage « Fonctionnalité de l'app ». Le terme cherché reste en cache sur le service (24 h pour un nom, 30 jours au plus pour un code-barres).
+- Rien d'autre : la collection reste sur l'appareil.
 
 ### Google Play (sécurité des données)
 
 | Donnée | Collectée | Partagée | Raison |
 |---|---|---|---|
 | Autre contenu généré par l'utilisateur | Oui, facultatif | Non | Signalement d'une réponse de Lumo |
+| Historique des recherches dans l'application | Oui, facultatif | Non | Recherche d'un jeu par son nom ou son code-barres |
 | Identifiants de l'appareil ou autres | Oui | Non | Identifiant d'installation de ML Kit (Google) |
 | Diagnostics et performances | Oui | Non | Mesures techniques de ML Kit (Google) |
 
