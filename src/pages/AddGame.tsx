@@ -46,7 +46,8 @@ async function resolveEan(code: string, onStep: (s: string) => void): Promise<{ 
   }
   if (!found) return { sheet: { ean }, notice: { unknownEan: state, suggestions: sameMaker(catalog, ean) } };
   const known = matchCatalogByName(catalog, found.name);
-  if (known) return { game: known };
+  // Le nom vient d'une base ouverte à tous : une extension peut y porter le nom du jeu de base. On fait confirmer.
+  if (known) return { sheet: { name: known.name, ean }, notice: { title: `« ${found.name} » trouvé dans Open Products Facts. Si c’est bien ce jeu, choisissez-le.`, suggestions: [known], check: ['le nom, les joueurs et la durée'] } };
 
   onStep(`« ${found.name} » trouvé, je complète la fiche…`);
   const ai = await enrich(found.name, found.publisher).catch(() => ({ confidence: 0 })); // sans IA ou sans réseau : la fiche se complète à la main
@@ -167,7 +168,8 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
   // Code et photo déjà obtenus : ils suivent le jeu choisi ensuite.
   const kept = { ...(draft?.ean && { ean: draft.ean }), ...(draft?.image && { image: draft.image }) };
   useEffect(() => {
-    if (draft?.name) form.current?.scrollIntoView({ block: 'start' });
+    if (notice?.suggestions?.length) window.scrollTo(0, 0); // la question est en haut, la fiche en dessous
+    else if (draft?.name) form.current?.scrollIntoView({ block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -519,7 +521,7 @@ function CsvAdd() {
             <b>{preview.games.length}</b> jeux lus, <b>{fresh.length}</b> nouveaux
             {preview.skipped ? `, ${preview.skipped} lignes ignorées` : ''}. Colonnes reconnues : <span className="faint">{preview.mapped.join(', ')}</span>
           </p>
-          {!!preview.guessed && <p className="faint">⚠️ Joueurs ou durée absents pour {preview.guessed} {preview.guessed > 1 ? 'jeux' : 'jeu'} : l’app met 1 à 4 joueurs et 30 min. À corriger sur leur fiche.</p>}
+          {!!preview.guessed && <p className="faint">⚠️ Joueurs ou durée absents pour {preview.guessed} {preview.guessed > 1 ? 'jeux' : 'jeu'} : l’app met des valeurs par défaut (1 à 4 joueurs, 30 min). À corriger sur leur fiche.</p>}
           <Shelf id="import-csv" min={110}>
             {fresh.map((g) => (
               <div key={g.id} className="stack" style={{ gap: 6 }}>

@@ -157,8 +157,8 @@ export function importCsv(text: string, now = new Date().toISOString()): CsvImpo
     if (myRating && myRating > 10) myRating = myRating / 10;
     const ean = get(r, 'ean')?.replace(/\D/g, '') || undefined;
     const id = `${slugify(name)}-${uid().slice(0, 4)}`;
-    if (!(num(get(r, 'minPlayers')) ?? pMin)) unknown.players.add(id);
-    if (!(num(get(r, 'minDuration')) ?? dMin)) unknown.duration.add(id);
+    if (!(num(get(r, 'minPlayers')) ?? pMin ?? num(get(r, 'maxPlayers')))) unknown.players.add(id);
+    if (!(num(get(r, 'minDuration')) ?? dMin ?? num(get(r, 'maxDuration')))) unknown.duration.add(id);
     games.push({
       id,
       name,

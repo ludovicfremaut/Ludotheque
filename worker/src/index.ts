@@ -180,7 +180,7 @@ Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le
     ...(visionModel.includes('gemma') ? { chat_template_kwargs: { enable_thinking: false } } : {}),
   }, estimateNeurons(visionModel, 1600, 1000, 1500));
   const game = parseJsonLoose(textOf(out));
-  if (typeof game.name === 'string' && game.name) return game;
+  if ((typeof game.name === 'string' && game.name) || (typeof game.title === 'string' && game.title)) return game;
   console.warn('Identification vide', JSON.stringify(out).slice(0, 800));
   return { name: '', confidence: 0, debug: JSON.stringify(out).slice(0, 600) };
 }
