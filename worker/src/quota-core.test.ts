@@ -3,7 +3,7 @@ import { collectionLines, estimateNeurons, networkOf, neuronsOf, verdict } from 
 
 const GEMMA = '@cf/google/gemma-4-26b-a4b-it';
 
-describe('quota de Lumo', () => {
+describe('quota de l’IA', () => {
   it('ne dépasse jamais le plafond gratuit, puis la part de chacun', () => {
     const base = { estimate: 100, personLimit: 1500, totalLimit: 9000 };
     expect(verdict({ ...base, person: 0, total: 0 })).toBe('ok');

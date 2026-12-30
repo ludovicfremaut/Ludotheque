@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { uid, slugify, type Game } from '../core';
+import { ownImage, slugify, uid, type Game } from '../core';
 import { fileToCover } from '../services/image';
 import { toast } from './components';
 
@@ -30,6 +30,7 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
   const [cats, setCats] = useState(initial.categories.join(', '));
   const [mecs, setMecs] = useState(initial.mechanics.join(', '));
   const file = useRef<HTMLInputElement>(null);
+  const photo = ownImage(g.image);
   const set = <K extends keyof Game>(k: K, v: Game[K]) => setG((x) => ({ ...x, [k]: v }));
   const n = (v: string) => (v === '' ? undefined : Number(v));
 
@@ -51,8 +52,8 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
       }}
     >
       <div className="row" style={{ alignItems: 'start', flexWrap: 'nowrap' }}>
-        <button type="button" className="drop" style={{ width: 120, flex: 'none', padding: g.image ? 0 : 20, overflow: 'hidden' }} onClick={() => file.current?.click()} aria-label="Changer la jaquette">
-          {g.image ? <img src={g.image} alt="" style={{ aspectRatio: '1', objectFit: 'cover' }} /> : <span className="faint">📷 Jaquette</span>}
+        <button type="button" className="drop" style={{ width: 120, flex: 'none', padding: photo ? 0 : 20, overflow: 'hidden' }} onClick={() => file.current?.click()} aria-label="Changer la jaquette">
+          {photo ? <img src={photo} alt="" style={{ aspectRatio: '1', objectFit: 'cover' }} /> : <span className="faint">📷 Jaquette</span>}
         </button>
         <input
           ref={file}

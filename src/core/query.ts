@@ -2,10 +2,10 @@ import { FAMILY_LABEL } from './classify';
 import type { Criteria, Family, WeightClass } from './types';
 import { fold } from './util';
 
-export type LumoIntent = 'suggest' | 'random' | 'news' | 'stats' | 'forgotten' | 'help';
+export type Intent = 'suggest' | 'random' | 'news' | 'stats' | 'forgotten' | 'help';
 
 export interface ParsedQuery {
-  intent: LumoIntent;
+  intent: Intent;
   criteria: Criteria;
 }
 
@@ -25,7 +25,7 @@ const FAMILY_WORDS: [Family, RegExp][] = [
   ['conflit', /bagarre|conflit|baston|affront|guerre/],
 ];
 
-/** Compréhension locale (hors ligne) des demandes faites à Lumo. */
+/** Compréhension locale (hors ligne) des demandes faites au compagnon. */
 export function parseQuery(input: string): ParsedQuery {
   const q = fold(input);
   const criteria: Criteria = {};
@@ -60,8 +60,8 @@ export function parseQuery(input: string): ParsedQuery {
   const families = FAMILY_WORDS.filter(([, re]) => re.test(q)).map(([f]) => f);
   if (families.length) criteria.families = families;
 
-  let intent: LumoIntent = 'suggest';
-  if (/nouveaute|nouveau|sortie|acheter|achat|philibert|offrir|cadeau|noel|a la mode|tendance/.test(q)) intent = 'news';
+  let intent: Intent = 'suggest';
+  if (/nouveaute|decouvr|nouveau|sortie|acheter|achat|philibert|offrir|cadeau|noel|a la mode|tendance/.test(q)) intent = 'news';
   else if (/hasard|au pif|surprend|tire|aleatoire|random|de decide|choisis pour moi/.test(q)) intent = 'random';
   else if (/combien|stat|bilan|champion|qui gagne/.test(q)) intent = 'stats';
   else if (/oubli|jamais joue|poussiere|ressortir/.test(q)) intent = 'forgotten';

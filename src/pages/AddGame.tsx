@@ -1,80 +1,69 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { decodeCsv, findByEan, fromCatalog, importCsv, isDuplicate, isValidEan, matchCatalogByName, mergeFound, searchCatalog, slugify, uid, type CatalogGame, type Game } from '../core';
-import { fileToCover } from '../services/image';
+import { decodeCsv, findByEan, importCsv, isDuplicate, isValidEan, matchCatalogByName, mergeFound, playersLabel, sameMaker, searchCatalog, sheetOf, slugify, uid, unknownFacts, type CatalogGame, type Game } from '../core';
 import { canIdentify, enrich, identify, useAi } from '../services/ai';
-import { LUMO_ENDPOINT, lookupEanFull, lookupEanOnline, searchOnline, type EanHints, type OnlineHit } from '../services/lumoClient';
+import { lookupPublicBase, type PublicProduct } from '../services/barcodes';
+import { loadCatalog, useCatalog } from '../services/catalog';
+import { fileToCover } from '../services/image';
 const scanner = () => import('../services/scanner');
-import { catalog, store, useStore } from '../services/store';
+import { store, useStore } from '../services/store';
 import { ask, Cover, Segment, toast } from '../ui/components';
 import GameForm, { emptyGame } from '../ui/GameForm';
 import { Shelf } from '../ui/paging';
 
 type Mode = 'saisie' | 'scan' | 'photo' | 'csv';
 
-type Resolved = { kind: 'catalog'; game: CatalogGame } | { kind: 'prefill'; game: Partial<Game>; from?: string } | { kind: 'unknown'; game: Partial<Game>; hints?: EanHints };
+/** Ce qu'on explique à côté d'une fiche pré-remplie. */
+interface Notice {
+  title?: string;
+  /** Jeux proposés, à confirmer d'un geste. */
+  suggestions?: CatalogGame[];
+  /** Code-barres introuvable, et ce que la base publique a répondu. */
+  unknownEan?: 'absent' | 'down';
+  /** Caractéristiques absentes du catalogue, à lire sur la boîte. */
+  check?: string[];
+}
+type Pick = (c: CatalogGame, extra?: Partial<Game>) => void;
+type Prefill = (g: Partial<Game>, notice?: Notice) => void;
 
 /**
- * Retrouve un jeu à partir de son code-barres :
- * catalogue intégré (hors ligne) → Lumo (Philibert, puis bases publiques) → base publique directe.
- * Le nom trouvé est rapproché du catalogue ; sinon Lumo complète la fiche (complexité, catégories…).
+ * Retrouve un jeu à partir de son code-barres : catalogue intégré (hors ligne), puis Open Products Facts.
+ * Le nom trouvé est rapproché du catalogue ; sinon l'IA, s'il y en a une, complète la fiche.
  */
-async function resolveEan(code: string, endpoint: string, onStep: (s: string) => void): Promise<Resolved> {
+async function resolveEan(code: string, onStep: (s: string) => void): Promise<{ game: CatalogGame } | { sheet: Partial<Game>; notice?: Notice }> {
   const ean = code.replace(/\D/g, '');
+  const catalog = await loadCatalog();
   const local = findByEan(catalog, ean);
-  if (local) return { kind: 'catalog', game: { ...local, ean } };
+  if (local) return { game: local };
 
-  onStep('Recherche chez Philibert et dans les bases de codes-barres…');
-  let found: (Partial<Game> & { name: string; source?: string }) | null = null;
-  let hints: EanHints | undefined;
-  if (endpoint) {
-    try {
-      const r = await lookupEanFull(endpoint, ean);
-      found = r.game;
-      hints = { publisher: r.suggestions?.length ? r.publisher : undefined, suggestions: r.suggestions ?? [], tried: r.tried };
-    } catch {
-      hints = { suggestions: [], tried: [{ source: 'lumo', status: 'down' }] };
-      /* Lumo injoignable : on tente la base publique directement */
-    }
+  onStep('Absent du catalogue : je cherche dans Open Products Facts…');
+  let found: PublicProduct | null = null;
+  let state: Notice['unknownEan'] = 'absent';
+  try {
+    found = await lookupPublicBase(ean);
+  } catch {
+    state = 'down';
   }
-  // Base publique interrogée directement seulement si Lumo n'a pas pu le faire.
-  if (!found && (!endpoint || hints?.tried?.[0]?.source === 'lumo')) {
-    const online = await (await scanner()).lookupEan(ean);
-    if (online) found = { name: online.title, publisher: online.brand, image: online.image, source: 'upcitemdb' };
-  }
-  if (!found?.name) return { kind: 'unknown', game: { ean }, hints };
-
-  const shop: Partial<Game> = { ...found, ean };
-  delete (shop as { url?: string }).url;
-  delete (shop as { source?: string }).source;
+  if (!found) return { sheet: { ean }, notice: { unknownEan: state, suggestions: sameMaker(catalog, ean) } };
   const known = matchCatalogByName(catalog, found.name);
-  if (known) return { kind: 'catalog', game: { ...known, ean, image: known.image ?? found.image } };
+  if (known) return { game: known };
 
-  let ai: Record<string, unknown> = {};
-  if (endpoint) {
-    onStep(`« ${found.name} » trouvé, je complète la fiche…`);
-    try {
-      const g = await enrich(found.name, found.publisher);
-      if ((g.confidence ?? 0) >= 0.5) ai = g as Record<string, unknown>;
-    } catch {
-      /* quota ou réseau : on garde les données de la boutique */
-    }
-  }
-  const from = found.source === 'philibert' ? 'Philibert' : 'une base de codes-barres';
-  return { kind: 'prefill', game: mergeFound(shop, ai), from };
+  onStep(`« ${found.name} » trouvé, je complète la fiche…`);
+  const ai = await enrich(found.name, found.publisher).catch(() => ({ confidence: 0 })); // sans IA ou sans réseau : la fiche se complète à la main
+  const sure = (ai.confidence ?? 0) >= 0.5;
+  return { sheet: mergeFound({ ...found, ean }, sure ? (ai as Record<string, unknown>) : {}), notice: { title: `« ${found.name} » trouvé dans Open Products Facts.`, check: ['toute la fiche'] } };
 }
 
 export default function AddGame() {
   const [mode, setMode] = useState<Mode>('saisie');
   const [draft, setDraft] = useState<Game | null>(null);
   const [formKey, setFormKey] = useState(0);
-  const [hints, setHints] = useState<EanHints | undefined>();
+  const [notice, setNotice] = useState<Notice | undefined>();
   const games = useStore((s) => s.games);
-  const endpoint = LUMO_ENDPOINT;
   const nav = useNavigate();
 
-  const prefill = (g: Partial<Game>, h?: EanHints) => {
-    setHints(h);
+  const prefill: Prefill = (g, n) => {
+    setNotice(n);
     setDraft(emptyGame(g));
     setFormKey((k) => k + 1);
     setMode('saisie');
@@ -96,6 +85,12 @@ export default function AddGame() {
     toast(`« ${g.name} » ajouté ✨`);
     nav(`/jeu/${g.id}`);
   };
+  /** Jeu du catalogue : ajouté d'un geste si ses joueurs et sa durée sont connus, sinon fiche à compléter. */
+  const pick: Pick = (c, extra = {}) => {
+    const sheet = { ...sheetOf(c, extra.ean), ...extra };
+    if (c.minPlayers && c.minDuration) return void save(emptyGame(sheet));
+    prefill(sheet, { check: unknownFacts(c) });
+  };
 
   return (
     <div className="stack" style={{ gap: 20 }}>
@@ -113,161 +108,85 @@ export default function AddGame() {
           { value: 'csv', label: '📄 Import CSV' },
         ]}
       />
-      {mode === 'saisie' && <ManualAdd key={formKey} draft={draft} hints={hints} endpoint={endpoint} onPick={(c) => save(fromCatalog({ ...c, ean: draft?.ean ?? c.ean }))} onSave={save} onPrefill={prefill} />}
-      {mode === 'scan' && <ScanAdd endpoint={endpoint} onFound={(c) => save(fromCatalog(c))} onPrefill={prefill} />}
-      {mode === 'photo' && <PhotoAdd endpoint={endpoint} onFound={(c) => save(fromCatalog(c))} onPrefill={prefill} />}
+      {mode === 'saisie' && <ManualAdd key={formKey} draft={draft} notice={notice} onPick={pick} onSave={save} onPrefill={prefill} />}
+      {mode === 'scan' && <ScanAdd onPick={pick} onPrefill={prefill} />}
+      {mode === 'photo' && <PhotoAdd onPick={pick} onPrefill={prefill} />}
       {mode === 'csv' && <CsvAdd />}
     </div>
   );
 }
 
-/** Fiche complète d'un jeu choisi dans la recherche en ligne : catalogue, sinon boutique + IA. */
-async function resolveOnline(hit: OnlineHit, endpoint: string, keepEan?: string): Promise<Resolved> {
-  const known = matchCatalogByName(catalog, hit.name);
-  if (known) return { kind: 'catalog', game: { ...known, ean: keepEan ?? hit.ean ?? known.ean, image: known.image ?? hit.image } };
-  const shop: Partial<Game> = { ...hit, ean: keepEan ?? hit.ean };
-  delete (shop as { url?: string }).url;
-  delete (shop as { source?: string }).source;
-  const [sheet, ai] = await Promise.all([
-    hit.ean ? lookupEanOnline(endpoint, hit.ean).catch(() => null) : Promise.resolve(null),
-    enrich(hit.name, hit.publisher).catch(() => ({}) as Record<string, unknown>),
-  ]);
-  if (sheet?.publisher) shop.publisher = sheet.publisher;
-  const sure = ((ai as { confidence?: number }).confidence ?? 0) >= 0.5;
-  return { kind: 'prefill', game: mergeFound(shop, sure ? (ai as Record<string, unknown>) : {}), from: hit.source === 'bgg' ? 'BoardGameGeek' : 'Philibert' };
-}
-
-const SOURCE_LABEL: Record<string, string> = { philibert: 'Philibert', upcitemdb: 'UPCitemdb', openproductsfacts: 'Open Products Facts', lumo: 'Serveur Lumo' };
-const STATUS_LABEL = { found: 'trouvé', absent: 'absent', down: 'indisponible' } as const;
-
-/** Explique un code-barres non trouvé : ce que chaque source a répondu. */
-export function EanDiagnostic({ ean, tried }: { ean: string; tried?: EanHints['tried'] }) {
-  // UPCitemdb (base américaine, quota d'essai) est souvent saturé : seule une panne d'une source principale change le conseil.
-  const down = tried?.some((t) => t.status === 'down' && t.source !== 'upcitemdb');
+/** Une ligne de résultat : vignette, nom, et de quoi distinguer deux jeux proches. */
+function CatalogLine({ game, action, onPick }: { game: CatalogGame; action: string; onPick: () => void }) {
+  const facts = [game.year, game.minPlayers && `${playersLabel(game.minPlayers, game.maxPlayers!)} j.`, game.categories.includes('Extension') && 'extension'].filter(Boolean).join(' · ');
   return (
-    <div className="stack" style={{ gap: 4 }}>
-      <p className="faint" style={{ margin: 0 }}>
-        ✓ Code <b>{ean}</b> valide (clé de contrôle correcte). Catalogue intégré : absent
-        {tried?.map((t) => ` · ${SOURCE_LABEL[t.source] ?? t.source} : ${STATUS_LABEL[t.status]}`).join('')}.
-      </p>
-      <p className="faint" style={{ margin: 0 }}>
-        {down
-          ? 'Une source n’a pas répondu : réessayez dans quelques minutes, ou cherchez le jeu par son nom.'
-          : 'Ce code n’est référencé nulle part en ligne (édition récente, exclusive ou étrangère) : cherchez le jeu par son nom, le code sera gardé sur la fiche.'}
-      </p>
-    </div>
+    <button type="button" onClick={onPick}>
+      <span className="row" style={{ flexWrap: 'nowrap', minWidth: 0 }}>
+        <span style={{ width: 36, flex: 'none' }}>
+          <Cover game={game} />
+        </span>
+        <span style={{ minWidth: 0 }}>
+          <b>{game.name}</b> <span className="faint">{facts}</span>
+        </span>
+      </span>
+      <span className="tag teal">{action}</span>
+    </button>
   );
 }
 
-function CatalogSearch({ onPick, endpoint, onOnline }: { onPick: (c: CatalogGame) => void; endpoint: string; onOnline: (h: OnlineHit) => void }) {
+function CatalogSearch({ onPick }: { onPick: (c: CatalogGame) => void }) {
   const [q, setQ] = useState('');
-  const [online, setOnline] = useState<OnlineHit[]>([]);
-  const [searching, setSearching] = useState(false);
-  const [outcome, setOutcome] = useState<'' | 'empty' | 'error'>('');
-  const results = searchCatalog(catalog, q, 6);
-
-  // Recherche en ligne (Philibert, puis BoardGameGeek) dès 2 lettres, après une courte pause de frappe.
-  useEffect(() => {
-    const term = q.trim();
-    setOnline([]);
-    setOutcome('');
-    if (!endpoint || term.length < 2) return setSearching(false);
-    const ctrl = new AbortController();
-    setSearching(true);
-    const t = setTimeout(() => {
-      searchOnline(endpoint, term, ctrl.signal)
-        .then((items) => {
-          setOnline(items.filter((h) => !results.some((r) => matchCatalogByName([r], h.name))));
-          setOutcome(items.length ? '' : 'empty');
-        })
-        .catch(() => !ctrl.signal.aborted && (setOnline([]), setOutcome('error')))
-        .finally(() => !ctrl.signal.aborted && setSearching(false));
-    }, 250);
-    return () => (clearTimeout(t), ctrl.abort());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, endpoint]);
-
-  const showList = results.length > 0 || online.length > 0 || (q.trim().length >= 2 && (searching || !!outcome));
+  const catalog = useCatalog();
+  const results = catalog && q.trim() ? searchCatalog(catalog, q, 8) : [];
   return (
     <div className="search" style={{ position: 'relative' }}>
       <input className="input" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tapez un nom : Colt Express, Dixit, Skyjo…" aria-label="Rechercher un jeu" />
-      {showList && (
+      {q.trim().length >= 2 && (
         <div className="glass suggest-list">
           {results.map((r) => (
-            <button key={r.id} onClick={() => (onPick(r), setQ(''))}>
-              <span className="row" style={{ flexWrap: 'nowrap' }}>
-                <span style={{ width: 36, flex: 'none' }}>
-                  <Cover game={r} />
-                </span>
-                <span>
-                  <b>{r.name}</b> <span className="faint">{r.year}</span>
-                </span>
-              </span>
-              <span className="tag teal">Ajouter</span>
-            </button>
+            <CatalogLine key={r.id} game={r} action="Ajouter" onPick={() => (onPick(r), setQ(''))} />
           ))}
-          {online.map((h) => (
-            <button key={h.url ?? h.name} onClick={() => (onOnline(h), setQ(''))}>
-              <span className="row" style={{ flexWrap: 'nowrap' }}>
-                <span style={{ width: 36, flex: 'none' }}>
-                  <Cover game={{ ...h, id: h.url ?? h.name } as Game} />
-                </span>
-                <span>
-                  <b>{h.name}</b>{' '}
-                  <span className="faint">
-                    {h.minPlayers ? `${h.minPlayers}–${h.maxPlayers} j. · ` : ''}
-                    {h.source === 'bgg' ? 'BoardGameGeek' : 'Philibert'}
-                  </span>
-                </span>
-              </span>
-              <span className="tag">Choisir</span>
-            </button>
-          ))}
-          {searching && <p className="faint" style={{ padding: '8px 12px' }}>Recherche chez Philibert…</p>}
-          {!searching && outcome === 'empty' && !results.length && (
-            <p className="faint" style={{ padding: '8px 12px' }}>Aucun jeu « {q.trim()} » chez Philibert ni sur BoardGameGeek. Essayez un seul mot du titre, ou son nom anglais.</p>
+          {!results.length && (
+            <p className="faint" style={{ padding: '8px 12px' }}>
+              {catalog ? `Aucun jeu « ${q.trim()} » dans le catalogue. Essayez un seul mot du titre ou son nom anglais, ou créez sa fiche plus bas.` : 'Ouverture du catalogue…'}
+            </p>
           )}
-          {!searching && outcome === 'error' && <p className="faint" style={{ padding: '8px 12px' }}>Recherche en ligne indisponible (réseau ou serveur) : réessayez dans un instant.</p>}
         </div>
       )}
     </div>
   );
 }
 
-function ManualAdd({ draft, hints, endpoint, onPick, onSave, onPrefill }: { draft: Game | null; hints?: EanHints; endpoint: string; onPick: (c: CatalogGame) => void; onSave: (g: Game) => void; onPrefill: (g: Partial<Game>) => void }) {
+function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game | null; notice?: Notice; onPick: Pick; onSave: (g: Game) => void; onPrefill: Prefill }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
-  const unknownCode = !!draft?.ean && !draft.name;
+  const form = useRef<HTMLElement>(null);
+  const catalog = useCatalog();
+  // Code et photo déjà obtenus : ils suivent le jeu choisi ensuite.
+  const kept = { ...(draft?.ean && { ean: draft.ean }), ...(draft?.image && { image: draft.image }) };
+  useEffect(() => {
+    if (draft?.name) form.current?.scrollIntoView({ block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  const pickOnline = async (h: OnlineHit) => {
-    setBusy(true);
-    toast(`« ${h.name} » : préparation de la fiche…`);
-    try {
-      const r = await resolveOnline(h, endpoint, draft?.ean || undefined);
-      if (r.kind === 'catalog') return onPick(r.game as CatalogGame);
-      onPrefill({ ...r.game, id: '' });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  /** Pré-remplit la fiche à partir du nom : catalogue intégré, sinon Lumo (IA gratuite). */
+  /** Pré-remplit la fiche à partir du nom : catalogue intégré, sinon l'IA. */
   const { engine } = useAi();
   const smart = engine === 'own' || engine === 'server';
   const fill = async () => {
     const n = name.trim();
     if (!n) return;
-    const known = matchCatalogByName(catalog, n);
-    if (known) return onPrefill({ ...known, id: '', ean: draft?.ean ?? known.ean });
-    if (!smart) return onPrefill({ ean: draft?.ean, name: n });
+    const known = catalog && matchCatalogByName(catalog, n);
+    if (known) return onPrefill({ ...sheetOf(known), ...kept, id: '' }, { check: unknownFacts(known) });
+    if (!smart) return onPrefill({ ...kept, name: n });
     setBusy(true);
     try {
       const g = await enrich(n);
-      if ((g.confidence ?? 0) < 0.5) toast('Lumo ne connaît pas ce jeu avec certitude : complétez la fiche');
-      onPrefill({ ...mergeFound({ name: (g.confidence ?? 0) >= 0.5 ? undefined : n, ean: draft?.ean }, (g.confidence ?? 0) >= 0.5 ? (g as Record<string, unknown>) : {}), id: '' });
+      const sure = (g.confidence ?? 0) >= 0.5;
+      if (!sure) toast('Gobelune ne connaît pas ce jeu avec certitude : complétez la fiche');
+      onPrefill({ ...mergeFound({ name: sure ? undefined : n }, sure ? (g as Record<string, unknown>) : {}), ...kept, id: '' }, sure ? { check: ['toute la fiche, remplie par une IA'] } : undefined);
     } catch (e) {
       toast((e as Error).message);
-      onPrefill({ ean: draft?.ean, name: n });
+      onPrefill({ ...kept, name: n });
     } finally {
       setBusy(false);
     }
@@ -276,35 +195,28 @@ function ManualAdd({ draft, hints, endpoint, onPick, onSave, onPrefill }: { draf
   return (
     <div className="grid-2" style={{ alignItems: 'start' }}>
       <section className="glass card stack">
-        {unknownCode && (
+        {notice?.unknownEan && (
           <p>
-            <b>Code {draft!.ean} inconnu des boutiques.</b>{' '}
+            <b>Code {draft?.ean} inconnu.</b>{' '}
             <span className="faint">
-              {hints?.publisher ? `C’est un code de l’éditeur ${hints.publisher} : choisissez votre jeu ci-dessous, ou tapez son nom.` : 'Tapez le nom du jeu : la fiche se remplit toute seule.'} Le code-barres sera enregistré sur la fiche.
+              {notice.unknownEan === 'down' ? 'La base publique Open Products Facts ne répond pas (réseau ou panne).' : 'Il n’est ni dans le catalogue intégré, ni dans Open Products Facts.'} Tapez le nom du jeu : le code sera enregistré sur la fiche.
             </span>
           </p>
         )}
-        {unknownCode && <EanDiagnostic ean={draft!.ean!} tried={hints?.tried} />}
-        {!unknownCode && !!hints?.suggestions.length && hints.title && <p><b>{hints.title}</b></p>}
-        {!!hints?.suggestions.length && (unknownCode || hints.title) && (
-          <div className="glass suggest-list" style={{ position: 'static' }}>
-            {hints.suggestions.map((h) => (
-              <button key={h.url ?? h.name} disabled={busy} onClick={() => void pickOnline(h)}>
-                <span className="row" style={{ flexWrap: 'nowrap' }}>
-                  <span style={{ width: 36, flex: 'none' }}>
-                    <Cover game={{ ...h, id: h.url ?? h.name } as Game} />
-                  </span>
-                  <b>{h.name}</b>
-                </span>
-                <span className="tag teal">C’est celui-ci</span>
-              </button>
-            ))}
-          </div>
+        {notice?.title && <p><b>{notice.title}</b></p>}
+        {!!notice?.suggestions?.length && (
+          <>
+            {notice.unknownEan && <p className="faint">Ces jeux ont un code proche. Est-ce l’un d’eux ?</p>}
+            <div className="glass suggest-list" style={{ position: 'static' }}>
+              {notice.suggestions.map((c) => (
+                <CatalogLine key={c.id} game={c} action="C’est lui" onPick={() => onPick(c, kept)} />
+              ))}
+            </div>
+          </>
         )}
         <h3>⚡ Ajout express</h3>
-        <p className="faint">Tapez un nom : je cherche dans le catalogue intégré, chez Philibert et sur BoardGameGeek, puis la fiche se remplit toute seule.</p>
-        <CatalogSearch onPick={onPick} endpoint={endpoint} onOnline={(h) => void pickOnline(h)} />
-        {busy && <p className="faint">Lumo prépare la fiche…</p>}
+        <p className="faint">Tapez un nom, en français ou en anglais. La recherche marche aussi sans réseau.</p>
+        <CatalogSearch onPick={(c) => onPick(c, kept)} />
         <h3>✨ Jeu absent du catalogue ?</h3>
         <form
           className="row"
@@ -315,20 +227,21 @@ function ManualAdd({ draft, hints, endpoint, onPick, onSave, onPrefill }: { draf
         >
           <input className="input grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom du jeu, ex. Room 25" aria-label="Nom du jeu à pré-remplir" style={{ width: 'auto' }} />
           <button className="btn primary" type="submit" disabled={busy || !name.trim()}>
-            {busy ? 'Lumo cherche…' : smart ? 'Pré-remplir' : 'Créer la fiche'}
+            {busy ? 'Gobelune cherche…' : smart ? 'Pré-remplir' : 'Créer la fiche'}
           </button>
         </form>
-        <p className="faint">{smart ? 'Lumo remplit joueurs, durée, âge, complexité et catégories : vérifiez avant d’enregistrer.' : 'Le nom est repris dans la fiche, à compléter à la main.'}</p>
+        <p className="faint">{smart ? 'Gobelune remplit joueurs, durée, âge, complexité et catégories : vérifiez avant d’enregistrer.' : 'Le nom est repris dans la fiche, à compléter à la main.'}</p>
       </section>
-      <section className="glass card stack">
+      <section className="glass card stack" ref={form} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
         <h3>{draft?.name ? `Compléter « ${draft.name} »` : 'Saisie libre'}</h3>
+        {!!notice?.check?.length && <p className="notice">👀 À vérifier sur la boîte : {notice.check.join(', ')}.</p>}
         <GameForm initial={draft ?? emptyGame()} onSubmit={onSave} submitLabel="Ajouter à ma ludothèque" />
       </section>
     </div>
   );
 }
 
-function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>, h?: EanHints) => void }) {
+function ScanAdd({ onPick, onPrefill }: { onPick: Pick; onPrefill: Prefill }) {
   const video = useRef<HTMLVideoElement>(null);
   const [active, setActive] = useState(false);
   const [status, setStatus] = useState('');
@@ -350,16 +263,15 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
     const ean = code.replace(/\D/g, '');
     navigator.vibrate?.(60);
     setStatus(`✓ Code ${ean} lu. Recherche dans le catalogue…`);
-    const r = await resolveEan(ean, endpoint, setStatus);
-    if (!mounted.current) return;
-    setStatus('');
-    if (r.kind === 'catalog') return onFound(r.game as CatalogGame);
-    if (r.kind === 'prefill') {
-      toast(`Trouvé sur ${r.from} : vérifiez la fiche`);
-      return onPrefill(r.game);
+    try {
+      const r = await resolveEan(ean, setStatus);
+      if (!mounted.current) return;
+      if ('game' in r) return onPick(r.game, { ean });
+      toast(r.sheet.name ? `« ${r.sheet.name} » trouvé : vérifiez la fiche` : 'Code introuvable : tapez le nom du jeu');
+      onPrefill(r.sheet, r.notice);
+    } catch {
+      if (mounted.current) setStatus('Recherche impossible : réessayez, ou tapez le nom du jeu.');
     }
-    toast(r.hints?.publisher ? `Code de l’éditeur ${r.hints.publisher} : choisissez votre jeu` : 'Code introuvable : tapez le nom du jeu');
-    onPrefill(r.game, r.hints);
   };
 
   const mounted = useRef(true);
@@ -442,13 +354,13 @@ function ScanAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: 
             Chercher
           </button>
         </form>
-        <p className="faint">Le code est cherché dans le catalogue intégré, puis chez Philibert et dans les bases publiques de codes-barres. S’il reste introuvable, il suffit de taper le nom du jeu.</p>
+        <p className="faint">Le code est cherché dans le catalogue de l’app, puis dans la base publique Open Products Facts. S’il reste introuvable, il suffit de taper le nom du jeu : le code est gardé sur la fiche.</p>
       </section>
     </div>
   );
 }
 
-function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound: (c: CatalogGame) => void; onPrefill: (g: Partial<Game>, h?: EanHints) => void }) {
+function PhotoAdd({ onPick, onPrefill }: { onPick: Pick; onPrefill: Prefill }) {
   const [image, setImage] = useState<string>('');
   const [busy, setBusy] = useState('');
   const camera = useRef<HTMLInputElement>(null);
@@ -463,45 +375,37 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
     }
     setImage(cover);
     setBusy('Recherche d’un code-barres sur la photo…');
-    const code = await (await scanner()).scanImage(cover);
-    if (code) {
-      const r = await resolveEan(code, endpoint, setBusy);
-      setBusy('');
-      if (r.kind === 'catalog') return onFound(r.game as CatalogGame);
-      if (r.kind === 'prefill') toast(`Trouvé sur ${r.from} : vérifiez la fiche`);
-      return onPrefill({ ...r.game, image: r.game.image ?? (await fileToCover(f)) }, r.kind === 'unknown' ? r.hints : undefined);
-    }
-    if (!canIdentify()) {
-      setBusy('');
-      return toast('Aucun code-barres lisible sur cette photo : tapez le nom du jeu');
-    }
-    setBusy('Lumo observe la boîte…');
     try {
-      const g = await identify(await fileToCover(f, 1280, 0.85));
-      setBusy('');
-      if (!g.name) {
-        toast('Lumo n’a pas reconnu la boîte. Reprenez-la de face, titre bien lisible, ou tapez son nom.');
-        return onPrefill({ image: await fileToCover(f) });
+      const code = await (await scanner()).scanImage(cover);
+      const photo = await fileToCover(f);
+      if (code) {
+        const r = await resolveEan(code, setBusy);
+        // Le code-barres est au dos : cette photo ne ferait pas une bonne jaquette.
+        if ('game' in r) return onPick(r.game, { ean: code });
+        if (r.sheet.name) toast(`« ${r.sheet.name} » trouvé : vérifiez la fiche`);
+        return onPrefill(r.sheet, r.notice);
       }
-      const { candidates, exact, ...found } = g;
-      if (!exact) {
-        // Pas de certitude : on ne choisit pas à la place de l'utilisateur (base, édition et extension sont différentes).
-        const photo = await fileToCover(f);
-        if (candidates?.length)
-          return onPrefill({ image: photo }, { suggestions: candidates, title: `Sur la boîte, j’ai lu « ${g.name} ». Choisissez le jeu exact ci-dessous, ou tapez son nom.` });
-        toast(`Lumo pense à « ${g.name} », sans certitude : vérifiez le nom`);
-        return onPrefill({ ...found, image: photo });
+      if (!canIdentify()) return toast('Aucun code-barres lisible sur cette photo : tapez le nom du jeu');
+      setBusy('Lecture de la boîte…');
+      const box = await identify(await fileToCover(f, 1280, 0.85));
+      if (!box.title) {
+        toast('Titre illisible. Reprenez la boîte de face, ou tapez son nom.');
+        return onPrefill({ image: photo });
       }
-      const hit = matchCatalogByName(catalog, g.name);
-      if (hit) return onFound({ ...hit, ean: hit.ean ?? g.ean, image: g.image ?? hit.image ?? (await fileToCover(f)) });
-      toast(`« ${g.name} » reconnu : vérifiez la fiche`);
-      return onPrefill({ ...found, image: g.image || (await fileToCover(f)) });
+      if (box.sure) return onPick(box.candidates[0], { image: photo });
+      // Pas de certitude : on ne choisit pas à la place de la personne (base, édition et extension sont différentes).
+      onPrefill({ name: box.title, ...box.guess, image: photo }, {
+        title: box.candidates.length ? `Sur la boîte, j’ai lu « ${box.title} ». Choisissez le jeu exact, ou complétez la fiche.` : `Sur la boîte, j’ai lu « ${box.title} ». Ce jeu n’est pas dans le catalogue.`,
+        suggestions: box.candidates,
+        check: [box.guess ? 'toute la fiche, remplie par une IA' : 'le nom, les joueurs et la durée'],
+      });
     } catch (e) {
-      toast((e as Error).message);
+      toast((e as Error).message || 'Lecture impossible, réessayez');
+    } finally {
+      setBusy('');
     }
-    setBusy('');
   };
-  const pick = (e: ChangeEvent<HTMLInputElement>) => {
+  const choose = (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = ''; // permet de reprendre la même image
     if (f) void onFile(f);
@@ -531,8 +435,8 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
             🖼️ Mes photos
           </button>
         </div>
-        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={pick} />
-        <input ref={gallery} type="file" accept="image/*" hidden onChange={pick} />
+        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={choose} />
+        <input ref={gallery} type="file" accept="image/*" hidden onChange={choose} />
         {busy && (
           <p className="faint">
             <span className="typing">
@@ -547,7 +451,7 @@ function PhotoAdd({ endpoint, onFound, onPrefill }: { endpoint: string; onFound:
       <section className="glass card stack">
         <h3>Comment ça marche</h3>
         <p className="faint">1. Si le dos de la boîte est visible, le code-barres est lu directement sur la photo.</p>
-        <p className="faint">2. Sinon, Lumo lit le titre sur la face avant et retrouve le jeu.</p>
+        <p className="faint">2. Sinon, le titre est lu sur la face avant et cherché dans le catalogue.</p>
         <p className="faint">3. La photo devient la jaquette du jeu, stockée sur votre appareil.</p>
         {image && !busy && (
           <button className="btn" onClick={() => onPrefill({ image })}>
@@ -567,12 +471,18 @@ function CsvAdd() {
   const nav = useNavigate();
 
   const read = async (f: File) => {
-    const res = importCsv(decodeCsv(await f.arrayBuffer()));
+    const [res, catalog] = await Promise.all([f.arrayBuffer().then((b) => importCsv(decodeCsv(b))), loadCatalog()]);
     if (!res.games.length) toast('Aucun jeu trouvé : vérifiez que le fichier a une colonne « Nom »');
-    // enrichit avec le catalogue (images, EAN, descriptions) quand le nom correspond
+    // Le catalogue complète les colonnes absentes du fichier, jamais celles que la personne a remplies.
     res.games = res.games.map((g) => {
-      const c = searchCatalog(catalog, g.name, 1)[0];
-      return c && c.name.toLowerCase() === g.name.toLowerCase() ? { ...c, ...Object.fromEntries(Object.entries(g).filter(([, v]) => v !== undefined && !(Array.isArray(v) && !v.length))), id: g.id } as Game : g;
+      const c = matchCatalogByName(catalog, g.name);
+      if (!c) return g;
+      const { id: _i, name: _n, ...sheet } = sheetOf(c, g.ean);
+      const has = (k: string) => res.mapped.includes(k);
+      if (has('players') || has('minPlayers') || has('maxPlayers')) delete sheet.minPlayers, delete sheet.maxPlayers;
+      if (has('duration') || has('minDuration') || has('maxDuration')) delete sheet.minDuration, delete sheet.maxDuration;
+      const own = Object.fromEntries(Object.entries(g).filter(([k, v]) => v !== undefined && !(Array.isArray(v) && !v.length) && !(k in sheet && /^(min|max)(Players|Duration)$/.test(k))));
+      return { ...g, ...sheet, ...own } as Game;
     });
     setPreview(res);
   };

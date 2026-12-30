@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import { BOX_PROMPT, boxTitle, FICHE_PROMPT, fold, gameLines, LUMO_SYSTEM, parseJson, parseQuery, suggest, withBuyLinks, atHome, type Game, type Loan, type Play } from '../core';
+import { atHome, BOX_PROMPT, boxTitle, buyLinks, COMPANION_SYSTEM, FICHE_PROMPT, gameLines, ideas, matchBox, parseJson, parseQuery, suggest, withBuyLinks, type CatalogGame, type Game, type Loan, type Play } from '../core';
+import { loadCatalog } from './catalog';
 import { requireAiConsent } from './consent';
-import { askLumo, enrichByName, fetchNews, identifyBox, LUMO_ENDPOINT, matchBox, type ChatMessage, type IdentifiedBox } from './lumoClient';
+import { askService, enrichByName, identifyBox, SERVICE_URL, type BoxReading, type ChatMessage } from './online';
 import { isNative, PhoneAi, type PhoneAiState } from './native';
 import { askOwnAi, clearOwnAi, loadOwnAi, saveOwnAi, type OwnAi } from './ownAi';
 
@@ -9,7 +10,7 @@ import { askOwnAi, clearOwnAi, loadOwnAi, saveOwnAi, type OwnAi } from './ownAi'
  * Quelle IA répond ?
  *  - own    : celle que l'utilisateur a branchée dans les Réglages (toujours prioritaire) ;
  *  - phone  : celle du téléphone, gratuite et privée (app des stores) ;
- *  - server : Lumo sur Cloudflare, réservée à la version web ;
+ *  - server : celle de l'éditeur, sur Cloudflare, réservée à la version web ;
  *  - none   : le moteur intégré, sans IA, qui marche partout.
  */
 export type Engine = 'own' | 'phone' | 'server' | 'none';
@@ -31,7 +32,7 @@ export async function initAi() {
 }
 const refreshPhone = () => (isNative ? PhoneAi.status().then((r) => r.state, () => 'unavailable' as const) : Promise.resolve('unavailable' as const));
 
-export const engineOf = (s: AiState): Engine => (s.own ? 'own' : isNative ? (s.phone === 'available' ? 'phone' : 'none') : LUMO_ENDPOINT ? 'server' : 'none');
+export const engineOf = (s: AiState): Engine => (s.own ? 'own' : isNative ? (s.phone === 'available' ? 'phone' : 'none') : SERVICE_URL ? 'server' : 'none');
 export const engine = () => engineOf(state);
 export function useAi() {
   const s = useSyncExternalStore((l) => (listeners.add(l), () => void listeners.delete(l)), () => state);
@@ -64,11 +65,15 @@ export async function chat(messages: ChatMessage[], data: { games: Game[]; plays
   const kind = engine();
   const question = messages.at(-1)?.content ?? '';
   if (kind === 'none') return null;
+  const { intent, criteria } = parseQuery(question);
+  // Une idée d'achat : on donne à l'IA des jeux récents du catalogue, pour qu'elle n'en invente pas.
+  const found = intent === 'news' ? await loadCatalog().then((c) => ideas(c, data.games, kind === 'phone' ? 12 : 30), () => []) : [];
+  const shop = found.map((c) => ({ name: c.name, url: buyLinks(c.name)[0].url }));
+  const ideaLines = gameLines(found.map((c) => ({ name: c.name, minPlayers: c.minPlayers!, maxPlayers: c.maxPlayers!, maxDuration: c.maxDuration, categories: c.categories })), 2400);
   if (kind === 'server') {
     await requireAiConsent();
-    return askLumo(LUMO_ENDPOINT, messages, data.games);
+    return withBuyLinks(await askService(messages, data.games, ideaLines), shop);
   }
-  const { intent, criteria } = parseQuery(question);
   if (kind === 'phone' && EXACT.has(intent)) return null;
 
   // Le petit modèle du téléphone n'a que quelques pages de mémoire : on ne lui donne que les jeux utiles.
@@ -77,19 +82,15 @@ export async function chat(messages: ChatMessage[], data: { games: Game[]; plays
   const best = suggest(owned, criteria, data.plays, small ? 12 : 40).map((s) => s.game);
   const rest = small ? [] : owned.filter((g) => !best.includes(g));
   let context = `Jeux de l'utilisateur, les plus adaptés d'abord :\n${gameLines([...best, ...rest], small ? 1800 : 12000) || '(aucun)\n'}`;
-  let shop: { name: string; url: string }[] = [];
-  if (intent === 'news' && LUMO_ENDPOINT) {
-    const have = new Set(data.games.map((g) => fold(g.name)));
-    const news = (await fetchNews(LUMO_ENDPOINT).catch(() => [])).filter((n) => !have.has(fold(n.name))).slice(0, small ? 12 : 30);
-    shop = news.map((n) => ({ name: n.name, url: n.url! }));
-    if (news.length) context += `\nNouveautés en vente chez Philibert :\n${gameLines(news.map((n) => ({ name: n.name, minPlayers: n.minPlayers!, maxPlayers: n.maxPlayers!, maxDuration: n.maxDuration ?? n.minDuration!, categories: [] })), 1500)}`;
+  if (intent === 'news') {
+    if (ideaLines) context += `\nJeux récents que l'utilisateur n'a pas, à lui proposer :\n${small ? ideaLines.slice(0, 1500) : ideaLines}`;
     else if (small) return null;
   }
   const history = messages.slice(small ? -3 : -10).map(({ role, content }) => ({ role, content: content.slice(0, small ? 400 : 3000) }));
   const text =
     kind === 'own'
-      ? await askOwnAi(state.own!, `${LUMO_SYSTEM}\n\n${context}`, history[0]?.role === 'assistant' ? history.slice(1) : history)
-      : (await PhoneAi.generate({ system: LUMO_SYSTEM, prompt: `${context}\n${history.map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Lumo'} : ${m.content}`).join('\n')}\nLumo :` })).text;
+      ? await askOwnAi(state.own!, `${COMPANION_SYSTEM}\n\n${context}`, history[0]?.role === 'assistant' ? history.slice(1) : history)
+      : (await PhoneAi.generate({ system: COMPANION_SYSTEM, prompt: `${context}\n${history.map((m) => `${m.role === 'user' ? 'Utilisateur' : 'Gobelune'} : ${m.content}`).join('\n')}\nGobelune :` })).text;
   return withBuyLinks(text, shop);
 }
 
@@ -98,29 +99,39 @@ export async function enrich(name: string, publisher?: string): Promise<Partial<
   const kind = engine();
   if (kind === 'server') {
     await requireAiConsent();
-    return enrichByName(LUMO_ENDPOINT, name, publisher);
+    return enrichByName(name, publisher);
   }
   if (kind === 'own') return parseJson(await askOwnAi(state.own!, 'Tu es un expert des jeux de société.', [{ role: 'user', content: FICHE_PROMPT(name, publisher) }])) as Partial<Game>;
   return { confidence: 0 };
 }
 
 /** Peut-on reconnaître une boîte en photo ? Oui dans l'app (lecture du texte par le téléphone), ou avec une IA. */
-export const canIdentify = () => !!LUMO_ENDPOINT && (isNative || engine() !== 'none');
+export const canIdentify = () => isNative || engine() !== 'none';
+
+export interface IdentifiedBox {
+  /** Titre lu sur la boîte. */
+  title: string;
+  /** Jeux du catalogue dont le nom figure sur la boîte, le plus complet d'abord. */
+  candidates: CatalogGame[];
+  /** Le premier candidat porte exactement le titre lu. */
+  sure: boolean;
+  /** Ce que l'IA sait du jeu, quand elle en est sûre. */
+  guess?: Partial<Game>;
+}
 
 export async function identify(image: string): Promise<IdentifiedBox> {
+  const text = (x: unknown) => (typeof x === 'string' ? x.trim().slice(0, 2000) : '');
+  let read: BoxReading = {};
   if (engine() === 'server') {
     await requireAiConsent();
-    return identifyBox(LUMO_ENDPOINT, image);
+    read = await identifyBox(image);
+  } else if (state.own) {
+    read = parseJson(await askOwnAi(state.own, 'Tu lis les boîtes de jeux de société.', [{ role: 'user', content: BOX_PROMPT }], image).catch((e) => (isNative ? '' : Promise.reject(e))));
   }
-  let read = { title: '', name: '', text: '' };
-  if (state.own) {
-    const g = parseJson(await askOwnAi(state.own, 'Tu lis les boîtes de jeux de société.', [{ role: 'user', content: BOX_PROMPT }], image).catch((e) => (isNative ? '' : Promise.reject(e))));
-    const s = (x: unknown) => (typeof x === 'string' ? x.slice(0, 2000) : '');
-    read = { title: s(g.title), name: s(g.name), text: s(g.text) };
-  }
-  // Lecture du titre sur le téléphone : rien n'est envoyé, sauf le texte lu pour chercher le jeu en boutique.
-  if (!read.title && !read.name && isNative) read = boxTitle((await PhoneAi.readText({ image: image.replace(/^data:[^,]+,/, '') })).lines);
-  if (!read.title && !read.name) return { name: '' };
-  const { candidates } = await matchBox(LUMO_ENDPOINT, read);
-  return { name: read.title || read.name, exact: false, candidates };
+  let box = { title: text(read.title), name: text(read.name), text: text(read.text) };
+  // Lecture du titre par le téléphone, puis recherche dans le catalogue de l'app : rien n'est envoyé.
+  if (!box.title && !box.name && isNative) box = boxTitle((await PhoneAi.readText({ image: image.replace(/^data:[^,]+,/, '') })).lines);
+  if (!box.title && !box.name) return { title: '', candidates: [], sure: false };
+  const { title: _t, text: _x, confidence, ...guess } = read;
+  return { title: box.title || box.name, ...matchBox(await loadCatalog(), box), guess: (confidence ?? 0) >= 0.5 ? guess : undefined };
 }

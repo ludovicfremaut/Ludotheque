@@ -682,14 +682,32 @@ p {
 .cover.gen {
   display: grid;
   place-items: center;
+  container-type: inline-size;
+  color: rgba(255, 255, 255, 0.92);
+}
+.cover.gen .picto {
+  width: 72%;
+  height: 72%;
+  filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.35));
 }
 .cover.gen .ini {
+  position: absolute;
+  right: 9%;
+  bottom: 7%;
   font-family: var(--serif);
-  font-size: clamp(1.6rem, 4vw, 2.6rem);
+  font-size: 13cqw;
+  line-height: 1;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.92);
-  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
-  letter-spacing: -0.04em;
+}
+/* Petite vignette d'une ligne : le dessin seul reste lisible. */
+@container (max-width: 90px) {
+  .cover.gen .picto {
+    width: 82%;
+    height: 82%;
+  }
+  .cover.gen .ini {
+    display: none;
+  }
 }
 .cover.gen::before {
   content: '';
@@ -698,13 +716,6 @@ p {
   z-index: -1;
   background: radial-gradient(circle at 30% 20%, hsla(var(--h), 80%, 70%, 0.9), transparent 55%),
     radial-gradient(circle at 80% 90%, hsla(calc(var(--h) + 60), 75%, 45%, 0.9), transparent 60%), hsl(calc(var(--h) + 200), 40%, 14%);
-}
-.cover.gen::after {
-  content: '';
-  position: absolute;
-  inset: 12%;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 14px;
 }
 .gcard {
   display: flex;
@@ -767,9 +778,6 @@ p {
 }
 .list-row .cover {
   border-radius: 12px;
-}
-.list-row .cover.gen .ini {
-  font-size: 1rem;
 }
 
 /* ---------- Anneau de score ---------- */
@@ -961,7 +969,7 @@ p {
   }
 }
 
-/* ---------- Lumo ---------- */
+/* ---------- Compagnon ---------- */
 .chat {
   display: flex;
   flex-direction: column;
@@ -980,7 +988,7 @@ p {
   background: linear-gradient(135deg, rgba(167, 139, 250, 0.35), rgba(45, 212, 191, 0.2));
   border-bottom-right-radius: 6px;
 }
-.bubble.lumo {
+.bubble.bot {
   align-self: flex-start;
   background: var(--glass-2);
   border: 1px solid var(--line);
@@ -989,7 +997,7 @@ p {
 .bubble a {
   color: var(--teal);
 }
-.lumo-avatar {
+.avatar {
   width: 54px;
   height: 54px;
   border-radius: 50%;
@@ -1180,6 +1188,12 @@ p {
 .kv span {
   font-size: 0.76rem;
   color: var(--ink-3);
+}
+.notice {
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.1);
 }
 .suggest-list {
   position: absolute;

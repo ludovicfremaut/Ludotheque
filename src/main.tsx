@@ -20,6 +20,8 @@ if (!isNative) registerSW({
   },
 });
 void store.init();
+// Images de tiers gardées par les versions d'avant la 2.2 : on vide ce cache, plus rien ne s'en sert.
+if ('caches' in window) void caches.delete('covers').catch(() => undefined);
 void initAi();
 void initNative();
 

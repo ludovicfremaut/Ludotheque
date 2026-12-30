@@ -31,7 +31,7 @@ export default function AiSettings() {
     }
   };
   const connect = async () => {
-    const ok = await ask(`Lumo enverra directement à ${p.label} vos messages, la liste de vos jeux et les photos de boîtes que vous choisissez. Leur utilisation dépend des conditions de ce service, qui peut vous facturer selon votre compte.\n\nVotre clé reste sur cet appareil.`, { title: 'Brancher cette IA ?', ok: 'J’accepte', privacy: true });
+    const ok = await ask(`Gobelune enverra directement à ${p.label} vos messages, la liste de vos jeux et les photos de boîtes que vous choisissez. Leur utilisation dépend des conditions de ce service, qui peut vous facturer selon votre compte.\n\nVotre clé reste sur cet appareil.`, { title: 'Brancher cette IA ?', ok: 'J’accepte', privacy: true });
     if (!ok) return;
     await connectOwnAi({ provider, key: key.trim(), model, url: provider === 'autre' ? url.trim() : undefined });
     setKey('');
@@ -42,20 +42,20 @@ export default function AiSettings() {
 
   return (
     <section className="glass card stack">
-      <h3>🔮 L’IA de Lumo</h3>
+      <h3>🔮 L’IA de Gobelune</h3>
       <p>
         {engine === 'own' && (
           <>
-            Lumo utilise <b>votre IA</b> : {PROVIDERS[own!.provider].label}, modèle {own!.model}.
+            Gobelune utilise <b>votre IA</b> : {PROVIDERS[own!.provider].label}, modèle {own!.model}.
           </>
         )}
         {engine === 'phone' && (
           <>
-            Lumo utilise <b>l’IA de votre téléphone</b> : gratuite, privée, et vos messages ne quittent pas l’appareil.
+            Gobelune utilise <b>l’IA de votre téléphone</b> : gratuite, privée, et vos messages ne quittent pas l’appareil.
           </>
         )}
-        {engine === 'server' && (consent ? 'Lumo utilise l’IA gratuite de la version web.' : 'Lumo répond sans IA. Vous pouvez activer l’IA gratuite de la version web.')}
-        {engine === 'none' && 'Lumo répond avec le moteur de l’app, sans IA. Vos messages ne quittent pas l’appareil.'}
+        {engine === 'server' && (consent ? 'Gobelune utilise l’IA gratuite de la version web.' : 'Gobelune répond sans IA. Vous pouvez activer l’IA gratuite de la version web.')}
+        {engine === 'none' && 'Gobelune répond avec le moteur de l’app, sans IA. Vos messages ne quittent pas l’appareil.'}
       </p>
 
       {isNative && phone === 'downloadable' && (

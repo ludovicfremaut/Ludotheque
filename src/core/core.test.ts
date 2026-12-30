@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import catalog from '../data/catalog.json';
-import { atHome, candidates, classify, decodeCsv, draw, lastMonths, localDay, minutesLabel, exportCsv, fromCatalog, importCsv, isValidEan, parseCsv, parseQuery, seeded, suggest, findByEan, matchCatalogByName, mergeFound } from './index';
-import type { CatalogGame, Game } from './types';
+import rows from '../data/catalog.json';
+import { atHome, candidates, classify, decodeCsv, draw, lastMonths, localDay, minutesLabel, exportCsv, importCsv, isValidEan, parseCsv, parseQuery, seeded, suggest, findByEan, matchCatalogByName, mergeFound, buildCatalog, buyLinks, ideas, matchBox, ownImage, searchCatalog, sheetOf, unknownFacts, vignetteOf } from './index';
+import { DEMO, DEMO_WISHES } from '../services/demo';
+import type { CatalogRow, Game } from './types';
 
-const games: Game[] = (catalog as CatalogGame[]).map((c) => fromCatalog(c));
-const byName = (n: string) => games.find((g) => g.name === n)!;
+const catalog = buildCatalog(rows as unknown as CatalogRow[]);
+const game = (name: string, extra: Partial<Game> = {}) => ({ mechanics: [], status: 'owned', addedAt: '2026-01-01', ...sheetOf(matchCatalogByName(catalog, name)!), ...extra }) as Game;
+const games: Game[] = catalog.games.filter((c) => c.minPlayers && c.minDuration).slice(0, 65).map((c) => game(c.name));
 
 describe('classification', () => {
   it('reconnaît un coopératif et un duel', () => {
-    expect(classify(byName('Pandemic')).families).toContain('cooperatif');
-    expect(classify(byName('7 Wonders Duel')).families).toContain('duel');
-    expect(classify(byName('Brass: Birmingham')).weight).toBe('heavy');
-    expect(classify(byName('Dobble')).duration).toBe('express');
+    expect(classify(game('Pandémie')).families).toContain('cooperatif');
+    expect(classify(game('7 Wonders Duel')).families).toContain('duel');
+    expect(classify(game('Terraforming Mars', { complexity: 3.3 })).weight).toBe('heavy');
+    expect(classify(game('Dobble', { minDuration: 10, maxDuration: 15 })).duration).toBe('express');
   });
 });
 
@@ -35,7 +37,7 @@ describe('tirage aléatoire', () => {
     expect(a!.maxPlayers).toBeGreaterThanOrEqual(8);
   });
   it('renvoie null sans candidat', () => {
-    expect(draw(games, { players: 40 }, 'equitable')).toBeNull();
+    expect(draw(games, { players: 400 }, 'equitable')).toBeNull();
   });
 });
 
@@ -58,7 +60,7 @@ describe('CSV', () => {
   });
 });
 
-describe('Lumo', () => {
+describe('questions posées au compagnon', () => {
   it('comprend une demande en français', () => {
     const p = parseQuery('Un jeu coop pour 4 joueurs en 30 minutes ?');
     expect(p.criteria).toMatchObject({ players: 4, time: 30 });
@@ -68,23 +70,84 @@ describe('Lumo', () => {
   });
 });
 
-describe('EAN', () => {
+describe('catalogue libre', () => {
+  it('retrouve par leur nom des jeux connus en France', () => {
+    for (const n of ['Catane', 'Dixit', 'Azul', 'Dobble', '7 Wonders', 'Les Aventuriers du Rail', 'Skyjo', 'Carcassonne', 'Splendor', 'Kingdomino', 'Uno', 'Monopoly', 'Codenames', 'Pandémie', 'Trivial Pursuit'])
+      expect(searchCatalog(catalog, n)[0]?.name.toLowerCase(), n).toContain(n.toLowerCase().replace(/^les /, ''));
+  });
+  it('tolère les accents, les espaces et une faute', () => {
+    expect(searchCatalog(catalog, 'king domino')[0].name).toBe('Kingdomino');
+    expect(searchCatalog(catalog, 'carcasonne')[0].name).toBe('Carcassonne');
+    expect(searchCatalog(catalog, 'Pandemic')[0].name).toBe('Pandémie');
+    expect(searchCatalog(catalog, '  ')).toEqual([]);
+    expect(searchCatalog(catalog, 'zorblax quantique')).toEqual([]);
+  });
   it('valide et retrouve un code-barres', () => {
     expect(isValidEan('3558380020974')).toBe(true);
     expect(isValidEan('3558380020975')).toBe(false);
-    expect(findByEan(catalog as CatalogGame[], '3558380020974')?.name).toBe('Splendor');
-    // Chaque code du catalogue désigne le bon jeu (vérifié sur les fiches Philibert)
-    expect(findByEan(catalog as CatalogGame[], '3558380045731')?.name).toBe('Dice Forge');
-    expect(findByEan(catalog as CatalogGame[], '3664824002601')?.name).toBe('Kingdomino');
+    expect(findByEan(catalog, '3558380020974')?.name).toBe('Splendor');
+    expect(findByEan(catalog, '0000000000000')).toBeUndefined();
+  });
+  it('n’a que des codes-barres valides, et aucune image', () => {
+    for (const g of catalog.games) for (const e of g.eans) expect(isValidEan(e), `${g.name} ${e}`).toBe(true);
+    expect(JSON.stringify(rows)).not.toMatch(/https?:|philibert|boardgamegeek/i);
+  });
+  it('contient les jeux de la démonstration, avec joueurs, durée et âge', () => {
+    for (const n of [...DEMO, ...DEMO_WISHES]) {
+      const g = matchCatalogByName(catalog, n);
+      expect(g && unknownFacts(g), n).toEqual([]);
+    }
+  });
+  it('dit ce qu’il ne sait pas au lieu de l’inventer', () => {
+    const g = matchCatalogByName(catalog, 'Skyjo')!;
+    expect(unknownFacts(g)).toContain('la durée');
+    expect(sheetOf(g)).not.toHaveProperty('minDuration');
+  });
+});
+
+describe('photo d’une boîte', () => {
+  const read = (title: string, text = title) => matchBox(catalog, { text, title, name: '' });
+  it('reconnaît le jeu dont tout le nom est sur la boîte', () => {
+    const r = read('SPLENDOR', 'SPLENDOR Marc André Space Cowboys 2-4 30 min 10+');
+    expect([r.candidates[0].name, r.sure]).toEqual(['Splendor', true]);
+  });
+  it('ne prend pas une édition ou une extension pour le jeu de base', () => {
+    const r = read('7 Wonders Duel');
+    expect([r.candidates[0].name, r.sure]).toEqual(['7 Wonders Duel', true]);
+    expect(read('Splendor extension Inconnue').sure).toBe(false);
+  });
+  it('ne propose rien d’assuré pour une boîte inconnue', () => {
+    expect(read('Zorblax quantique').sure).toBe(false);
+  });
+});
+
+describe('images et achats', () => {
+  it('n’affiche que les photos de la personne', () => {
+    expect(ownImage('data:image/jpeg;base64,AA')).toBeTruthy();
+    expect(ownImage('https://cdn.example/jaquette.jpg')).toBeUndefined();
+  });
+  it('dessine une vignette selon le type de jeu', () => {
+    expect(vignetteOf({ categories: ['Coopératif'] })).toBe('cooperatif');
+    expect(vignetteOf({ categories: ['Jeu de dés'] })).toBe('des');
+    expect(vignetteOf({ categories: [], maxPlayers: 2 })).toBe('duel');
+    expect(vignetteOf({})).toBe('familial');
+  });
+  it('propose des jeux récents que l’on n’a pas', () => {
+    const list = ideas(catalog, games, 10, 2026);
+    expect(list.length).toBeGreaterThan(3);
+    for (const g of list) expect(games.some((x) => x.name === g.name)).toBe(false);
+  });
+  it('écrit de simples liens de recherche', () => {
+    expect(buyLinks('Dé & Cie').every((l) => l.url.startsWith('https://') && l.url.endsWith('D%C3%A9%20%26%20Cie'))).toBe(true);
   });
 });
 
 describe('Ajout par code-barres', () => {
-  it('rapproche un nom de boutique du catalogue', () => {
-    expect(matchCatalogByName(catalog as CatalogGame[], 'SPLENDOR')?.id).toBe('splendor');
-    expect(matchCatalogByName(catalog as CatalogGame[], 'Room 25 - Ultimate')).toBeUndefined();
+  it('rapproche un nom du catalogue sans confondre les éditions', () => {
+    expect(matchCatalogByName(catalog, 'SPLENDOR')?.name).toBe('Splendor');
+    expect(matchCatalogByName(catalog, 'Room 25 - Ultimate')).toBeUndefined();
   });
-  it('garde les données de la boutique et complète avec l’IA', () => {
+  it('garde les données de la base publique et complète avec l’IA', () => {
     const g = mergeFound(
       { name: 'Room 25 - Ultimate', ean: '3760146647572', minPlayers: 1, maxPlayers: 8, publisher: 'Matagot' },
       { name: 'Room 25', minPlayers: '2', maxPlayers: 6, complexity: 2.04, categories: ['Déduction', 3], description: 'Évadez-vous.', year: 'inconnu' },

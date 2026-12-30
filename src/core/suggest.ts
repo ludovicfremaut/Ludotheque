@@ -81,8 +81,7 @@ export function scoreGame(game: Game, c: Criteria, plays: Play[] = [], now = Dat
     } else score -= 12;
   }
 
-  const rating = game.myRating ?? game.rating;
-  if (rating) score += (rating - 7) * 4;
+  if (game.myRating) score += (game.myRating - 7) * 4;
   if (game.favorite) {
     score += 6;
     reasons.push('Un de vos coups de cœur');

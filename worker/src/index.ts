@@ -1,26 +1,19 @@
 /**
- * Lumo — Cloudflare Worker gratuit, propulsé par Workers AI (aucune clé API).
- * L'IA tourne sur l'offre gratuite de Cloudflare (10 000 neurones par jour).
- *
+ * Service en ligne de l'app : IA gratuite de la version web, sur Cloudflare Workers AI (aucune clé API,
+ * offre gratuite de 10 000 neurones par jour). Il ne lit ni ne renvoie aucune donnée de boutique ou d'un autre site.
  *
  * L'IA (chat, identify, enrich) est réservée à la version web. Les apps des stores utilisent l'IA du téléphone
- * ou celle que l'utilisateur a branchée : elles n'ont droit ici qu'aux recherches, qui ne consomment pas d'IA.
+ * ou celle que l'utilisateur a branchée ; elles n'ont droit ici qu'aux signalements.
  *
- *  GET  /          → { ok, name: 'Lumo' }
- *  GET  /news      → { items }            nouveautés lues sur Philibert (cache 6 h)
- *  POST /chat      { messages, collection }  → { text }
- *  POST /identify  { image (dataURL) }       → { game }
- *  GET  /ean?code=  → { game | null }      jeu trouvé par code-barres (Philibert, UPCitemdb, Open Products Facts)
- *  GET  /search?q= → { items }          jeux par nom (Philibert, repli BoardGameGeek)
- *  POST /enrich    { name, publisher? }     → { game }  fiche pré-remplie par l'IA à partir du nom
- *  POST /match     { text, title, name }     → { candidates } jeu retrouvé d'après le texte lu sur la boîte (sans IA)
- *  POST /report    { question, text }       → { ok }    signalement d'une réponse de l'IA
+ *  GET  /          → { ok, name }
+ *  POST /chat      { messages, collection, ideas }  → { text }
+ *  POST /identify  { image (dataURL) }       → { game }  ce que l'IA lit sur la boîte ; l'app retrouve le jeu elle-même
+ *  POST /enrich    { name, publisher? }      → { game }  fiche pré-remplie par l'IA à partir du nom
+ *  POST /report    { question, text }        → { ok }    signalement d'une réponse de l'IA
  */
 
-import { eanHints, lookupEanDetailed } from './ean';
 import { collectionLines, estimateNeurons, networkOf, TOTAL_LIMIT_MESSAGE } from './quota-core';
 import { counterOf, QuotaError, runAi, type QuotaEnv } from './quota';
-import { parsePhilibertSearch, rank, searchGames, slug, type SearchHit } from './search';
 
 export { LumoCounter } from './quota';
 
@@ -28,8 +21,6 @@ interface Env extends QuotaEnv {
   /** Anti-rafale : nombre de requêtes par minute et par réseau. */
   BURST?: { limit(o: { key: string }): Promise<{ success: boolean }> };
   ALLOWED_ORIGINS: string;
-  /** Jeton facultatif de l'API XML BoardGameGeek (gratuit, sur inscription). */
-  BGG_TOKEN?: string;
 }
 
 /** Gemma 4 : disponible sur l'offre gratuite, multimodal (texte + image). */
@@ -38,27 +29,17 @@ const MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const VISION_MODEL = MODEL;
 const FALLBACK_VISION_MODEL = '@cf/meta/llama-4-scout-17b-16e-instruct';
 
-const PHILIBERT = 'https://www.philibertnet.com';
-/** Pages lues : nouveautés (2 pages) et jeux à venir. */
-const NEWS_URLS = [`${PHILIBERT}/fr/nouveaux-produits`, `${PHILIBERT}/fr/nouveaux-produits?p=2`, `${PHILIBERT}/fr/18622-a-venir`];
-/** Écarte figurines, peinture et accessoires : Lumo ne propose que des jeux. */
-const NOT_A_GAME = /warhammer|citadel|figurine|peinture|paint|pinceau|sleeve|prot[eè]ge|dés\b|set de d[ée]s|tapis|playmat|insert|organiseur|torchlight|\bteam\b|équipe de/i;
-
-const SYSTEM = `Tu es Lumo, le compagnon de table de l'application Ludothèque.
+const SYSTEM = `Tu es Gobelune, le compagnon de table de l'application Ludothèque.
 Tu parles français, avec chaleur et concision (8 lignes maximum sauf demande contraire).
 Tu connais la collection de l'utilisateur (une ligne par jeu : nom|statut si non possédé|joueurs|durée max|complexité|note|catégories) : appuie-toi dessus en priorité pour conseiller quoi jouer.
-Pour les nouveautés et les idées d'achat : utilise en priorité la liste « Nouveautés Philibert » fournie quand elle est présente,
-propose 3 à 5 jeux absents de sa collection qui correspondent à ses goûts, avec pour chacun une phrase de pitch
-et un lien d'achat au format Markdown [Voir sur Philibert](URL). Utilise l'URL fournie dans la liste quand elle existe, sinon
-https://www.philibertnet.com/fr/recherche?search_query=NOM+DU+JEU.
-N'invente jamais un jeu ni une caractéristique : si tu n'es pas sûr, dis-le.
+Pour une idée d'achat ou une découverte : choisis 3 à 5 jeux dans la liste « Jeux récents à découvrir » quand elle est fournie,
+avec pour chacun une phrase de pitch et son nom écrit exactement comme dans la liste. N'écris jamais de lien : l'application les ajoute.
+N'invente jamais un jeu ni une caractéristique : si tu n'es pas sûr, dis-le. Ne parle ni de prix ni de disponibilité.
 Tu ne parles que de jeux de société et de soirées jeux : décline gentiment tout autre sujet.
 Ton public est familial : aucun propos haineux, sexuel, violent ou dangereux, même si on te le demande.`;
 
 /** Origine des apps iPhone (capacitor://localhost) et Android (https://localhost). */
 const STORE_APP = /^(capacitor|https):\/\/localhost$/;
-
-const NEWS_HINT = /nouveau|nouveaut|sortie|r[ée]cent|acheter|achat|cadeau|offrir|id[ée]e|recommand|conseill|d[ée]couvr|philibert|boutique/i;
 
 /* ---------------------------------------------------------------- utilitaires */
 
@@ -95,77 +76,16 @@ function parseJsonLoose(text: string): Record<string, unknown> {
   }
 }
 
-const decode = (s: string) =>
-  s
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/<[^>]+>/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-/* ---------------------------------------------------------- nouveautés Philibert */
-
-/** Cartes à collectionner et recharges : Philibert leur donne parfois un nombre de joueurs. */
-const REFILL = /booster|\bdisplay\b|deck de d[ée]marrage|tr[ée]sor des illumineurs/i;
-
-/** Vrais jeux de société d'une page de liste (joueurs et durée connus), avec jaquette et lien. */
-export const parsePhilibertNews = (html: string) => parsePhilibertSearch(html).filter((h) => h.minPlayers && h.maxPlayers && h.minDuration && !REFILL.test(h.name) && !NOT_A_GAME.test(h.name));
-
-async function philibertNews(ctx?: ExecutionContext): Promise<SearchHit[]> {
-  const cache = (caches as unknown as { default: Cache }).default;
-  const key = new Request('https://lumo.cache/philibert-news-v2');
-  const hit = await cache.match(key);
-  if (hit) return (await hit.json()) as SearchHit[];
-
-  const all = new Map<string, SearchHit>();
-  const pages = await Promise.all(
-    NEWS_URLS.map(async (url) => {
-      try {
-        const res = await fetch(url, {
-          headers: {
-            'User-Agent': 'Mozilla/5.0 (compatible; LudothequeLumo/1.0)',
-            'Accept-Language': 'fr-FR,fr;q=0.9',
-            Accept: 'text/html',
-          },
-          redirect: 'follow',
-        });
-        return res.ok ? parsePhilibertNews(await res.text()) : [];
-      } catch {
-        return []; // boutique injoignable : on garde les autres pages
-      }
-    }),
-  );
-  for (const it of pages.flat()) if (!all.has(it.url!)) all.set(it.url!, it);
-  const items = [...all.values()].slice(0, 60);
-  if (items.length) {
-    const put = cache.put(key, new Response(JSON.stringify(items), { headers: { 'Cache-Control': 'max-age=21600' } }));
-    if (ctx) ctx.waitUntil(put);
-    else await put;
-  }
-  return items;
-}
-
 /* ------------------------------------------------------------------- routes */
 
-async function chat(req: Request, env: Env, ctx: ExecutionContext, ip: string) {
-  const body = (await req.json()) as { messages?: { role: string; content: string }[]; collection?: unknown };
+async function chat(req: Request, env: Env, ip: string) {
+  const body = (await req.json()) as { messages?: { role: string; content: string }[]; collection?: unknown; ideas?: unknown };
   const messages = (body.messages ?? [])
     .slice(-12)
     .filter((m) => m.role === 'user' || m.role === 'assistant')
     .map((m) => ({ role: m.role, content: String(m.content).slice(0, 4000) }));
-  const last = [...messages].reverse().find((m) => m.role === 'user')?.content ?? '';
-
-  let context = `Collection de l'utilisateur : \n${collectionLines(body.collection) || '(vide)'}`;
-  if (NEWS_HINT.test(last)) {
-    const news = (await philibertNews(ctx)).slice(0, 30);
-    context += news.length
-      ? `\n\nNouveautés Philibert (lues sur philibertnet.com aujourd'hui) :\n${news.map((n) => `- ${n.name} (${n.minPlayers}-${n.maxPlayers} joueurs, ${n.minDuration} min) : ${n.url}`).join('\n')}`
-      : `\n\nLa liste des nouveautés Philibert n'a pas pu être lue : propose des jeux récents que tu connais avec certitude, avec un lien de recherche Philibert, et précise que la liste en direct est indisponible.`;
-  }
+  let context = `Collection de l'utilisateur :\n${collectionLines(body.collection) || '(vide)'}`;
+  if (typeof body.ideas === 'string' && body.ideas.trim()) context += `\n\nJeux récents à découvrir :\n${body.ideas.slice(0, 4000)}`;
 
   const system = `${SYSTEM}\n\n${context}`;
   const chars = system.length + messages.reduce((n, m) => n + m.content.length, 0);
@@ -186,6 +106,8 @@ const VISION_MODELS = ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-4-scout-
 const FICHE = `{"name": string, "confidence": nombre entre 0 et 1, "year": entier, "publisher": string, "minPlayers": entier, "maxPlayers": entier,
 "minDuration": minutes, "maxDuration": minutes, "age": entier, "complexity": nombre de 1 à 5, "categories": [string], "mechanics": [string], "description": "une phrase"}`;
 
+const keyOf = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
 /** Complète la fiche d'un jeu connu par son nom (après un scan ou une saisie). */
 async function enrich(req: Request, env: Env, ctx: ExecutionContext, ip: string) {
   const { name, publisher } = (await req.json()) as { name?: string; publisher?: string };
@@ -193,7 +115,7 @@ async function enrich(req: Request, env: Env, ctx: ExecutionContext, ip: string)
   if (n.length < 2) return null;
   // Fiche déjà demandée par quelqu'un : on la ressert sans consommer l'IA.
   const cache = (caches as unknown as { default: Cache }).default;
-  const key = new Request(`https://lumo.cache/enrich-v1/${encodeURIComponent(slug(n))}/${encodeURIComponent(slug(String(publisher ?? '').slice(0, 60)))}`);
+  const key = new Request(`https://ludotheque.cache/enrich-v2/${encodeURIComponent(keyOf(n))}/${encodeURIComponent(keyOf(String(publisher ?? '').slice(0, 60)))}`);
   const hit = await cache.match(key);
   if (hit) return (await hit.json()) as Record<string, unknown>;
   const out = await runAi(env, ip, MODEL, {
@@ -217,7 +139,7 @@ Si tu ne connais pas ce jeu, mets confidence à 0 et n'invente rien.`,
   return game;
 }
 
-async function identify(req: Request, env: Env, ctx: ExecutionContext, ip: string) {
+async function identify(req: Request, env: Env, ip: string) {
   const { image, model } = (await req.json()) as { image?: string; model?: string };
   if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 6_000_000) return null;
   if (model && VISION_MODELS.includes(model)) return identifyWith(env, model, image!, ip);
@@ -227,86 +149,7 @@ async function identify(req: Request, env: Env, ctx: ExecutionContext, ip: strin
     const second = await identifyWith(env, FALLBACK_VISION_MODEL, image!, ip).catch(() => null);
     if (second?.name) game = { ...second, confidence: Math.min(Number(second.confidence) || 0, 0.5) };
   }
-  return game.name ? resolveExact(game, env, ctx) : game;
-}
-
-const words = (s: string) => slug(s).split(' ').filter(Boolean);
-/** Mots sans valeur pour distinguer deux produits (rééditions, articles, mentions de langue). */
-const NOISE = new Set(['nouvelle', 'edition', 'vf', 'version', 'francaise', 'fr', 'jeu', 'de', 'base', 'le', 'la', 'les', 'l', 'd', 'du', 'des', 'et', 'the', 'a', 'en']);
-const keyWords = (s: string) => words(s).filter((w) => !NOISE.has(w));
-
-/**
- * Trouve le produit EXACT en boutique (jeu de base, édition ou extension) à partir de ce que l'IA a lu sur la boîte.
- * Un produit n'est retenu que si TOUS les mots de son nom figurent sur la boîte ; parmi eux, le nom le plus complet
- * gagne (« Super Colt Express » l'emporte sur « Colt Express »). Sans certitude, on renvoie les candidats.
- */
-export function pickExact<T extends { name: string }>(hits: T[], read: string, modelName: string): { exact?: T; candidates: T[] } {
-  const seen = new Set(words(read));
-  const contained = hits.filter((h) => {
-    const w = keyWords(h.name);
-    return w.length > 0 && w.every((x) => seen.has(x));
-  });
-  contained.sort((a, b) => keyWords(b.name).length - keyWords(a.name).length);
-  const best = contained[0];
-  const tie = best && contained[1] && keyWords(contained[1].name).length === keyWords(best.name).length && slug(contained[1].name) !== slug(best.name);
-  // Le nom complet du produit doit aussi couvrir ce que l'IA a reconnu (pas d'extension prise pour la base, ni l'inverse).
-  const coversModel = best && keyWords(modelName).every((x) => keyWords(best.name).includes(x) || !seen.has(x));
-  if (best && !tie && coversModel) return { exact: best, candidates: [] };
-  const want = slug(modelName);
-  const exactName = hits.find((h) => slug(h.name) === want);
-  if (exactName && contained.length <= 1) return { exact: exactName, candidates: [] };
-  return { candidates: hits.slice(0, 8) };
-}
-
-/**
- * Retrouve un jeu d'après le texte que le téléphone a lu sur la boîte. Aucune IA ici, donc aucune certitude :
- * on renvoie toujours une liste à confirmer, le produit dont tout le nom figure sur la boîte en premier.
- */
-async function match(req: Request, env: Env, ctx: ExecutionContext) {
-  const body = (await req.json()) as { text?: unknown; title?: unknown; name?: unknown };
-  const str = (x: unknown, n: number) => (typeof x === 'string' ? x.trim().slice(0, n) : '');
-  const [name, title, text] = [str(body.name, 80), str(body.title, 80), str(body.text, 2000)];
-  if (name.length < 2 && title.length < 2) return null;
-  const core = keyWords(title || name).slice(0, 2).join(' ');
-  const queries = [...new Set([name, title, core].filter((q) => q.length > 1))];
-  const lists = await Promise.all(queries.map((q) => searchGames(q, env, ctx, 12).catch(() => [])));
-  const hits = rank([...new Map(lists.flat().map((h) => [h.url ?? h.name, h])).values()], title || name);
-  const read = [text, title, name].join(' ');
-  const best = pickExact(hits, read, title).exact ?? pickExact(hits, read, name).exact;
-  return { candidates: (best ? [best, ...hits.filter((h) => h !== best)] : hits).slice(0, 8), sure: !!best };
-}
-
-/** Remplace la photo par la jaquette officielle du produit exact (Philibert, sinon BoardGameGeek), ou propose des candidats. */
-async function resolveExact(game: Record<string, unknown>, env: Env, ctx?: ExecutionContext) {
-  const name = String(game.name);
-  const title = typeof game.title === 'string' ? game.title : '';
-  const read = [game.text, title, name].filter((x) => typeof x === 'string').join(' ');
-  // Requêtes : nom et titre lus, puis le cœur du nom (« Catan » pour « Catan le jeu de base ») pour que le jeu de base,
-  // ses éditions et ses extensions figurent tous parmi les candidats.
-  const core = keyWords(name).slice(0, 2).join(' ');
-  const queries = [...new Set([name, title, core].filter((q) => q && q.length > 1))];
-  const lists = await Promise.all(queries.map((q) => searchGames(q, env, ctx, 12).catch(() => [])));
-  const hits = rank([...new Map(lists.flat().map((h) => [h.url ?? h.name, h])).values()], name);
-  const { exact, candidates } = pickExact(hits, read, name);
-  const { text: _t, title: _ti, ...rest } = game;
-  if (!exact) {
-    return { ...rest, confidence: Math.min(Number(game.confidence) || 0, 0.5), exact: false, candidates };
-  }
-  return {
-    ...rest,
-    name: exact.name,
-    image: exact.image,
-    ean: exact.ean ?? game.ean,
-    url: exact.url,
-    year: exact.year ?? game.year,
-    minPlayers: exact.minPlayers ?? game.minPlayers,
-    maxPlayers: exact.maxPlayers ?? game.maxPlayers,
-    minDuration: exact.minDuration ?? game.minDuration,
-    maxDuration: exact.maxDuration ?? game.maxDuration,
-    age: exact.age ?? game.age,
-    coverFrom: exact.source,
-    exact: true,
-  };
+  return game;
 }
 
 async function identifyWith(env: Env, visionModel: string, image: string, ip: string): Promise<Record<string, unknown>> {
@@ -342,7 +185,7 @@ Omets les champs que tu ne connais pas avec certitude. Si tu ne reconnais pas le
   return { name: '', confidence: 0, debug: JSON.stringify(out).slice(0, 600) };
 }
 
-/** Enregistre le signalement d'une réponse de Lumo (sans aucune donnée sur la personne). */
+/** Enregistre le signalement d'une réponse de l'IA (sans aucune donnée sur la personne). */
 async function report(req: Request, env: Env) {
   const { question, text } = (await req.json()) as { question?: unknown; text?: unknown };
   const reponse = typeof text === 'string' ? text.trim().slice(0, 4000) : '';
@@ -362,40 +205,24 @@ export default {
 
     try {
       if (req.method === 'GET') {
-        if (path.endsWith('/news')) return json({ items: await philibertNews(ctx) }, headers);
-        if (path.endsWith('/search')) {
-          if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
-          return json({ items: await searchGames(new URL(req.url).searchParams.get('q') ?? '', env, ctx) }, headers);
-        }
-        if (path.endsWith('/ean')) {
-          if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
-          const code = new URL(req.url).searchParams.get('code') ?? '';
-          const { game, tried } = await lookupEanDetailed(code, ctx);
-          if (game) return json({ game, tried }, headers);
-          // Code inconnu partout : on propose les jeux de l'éditeur identifié par le préfixe du code.
-          const hints = await eanHints(code, (q) => searchGames(q, env, ctx, 40, false)).catch(() => ({ suggestions: [] }));
-          return json({ game: null, tried, ...hints }, headers);
-        }
-        return json({ ok: true, name: 'Lumo', model: MODEL }, headers);
+        // Anciennes routes de recherche en boutique, retirées : une app restée ouverte reçoit une erreur claire.
+        if (path) return json({ error: 'Cette recherche n’existe plus : rouvrez l’app pour la mettre à jour.' }, headers, 410);
+        return json({ ok: true, name: 'Ludothèque', model: MODEL }, headers);
       }
       if (req.method !== 'POST') return json({ error: 'Méthode non prise en charge' }, headers, 405);
       // Seule l'app (origines autorisées) peut consommer le quota gratuit.
       if (!ok) return json({ error: 'Origine non autorisée' }, headers, 403);
 
-      if (path.endsWith('/match')) {
-        const found = await match(req, env, ctx);
-        return found ? json(found, headers) : json({ error: 'Texte manquant' }, headers, 400);
-      }
       if (/\/(chat|enrich|identify)$/.test(path) && STORE_APP.test(req.headers.get('Origin') ?? ''))
         return json({ error: 'Cette IA est réservée à la version web.' }, headers, 403);
 
-      if (path.endsWith('/chat')) return json(await chat(req, env, ctx, ip), headers);
+      if (path.endsWith('/chat')) return json(await chat(req, env, ip), headers);
       if (path.endsWith('/enrich')) {
         const game = await enrich(req, env, ctx, ip);
         return game ? json({ game }, headers) : json({ error: 'Nom manquant' }, headers, 400);
       }
       if (path.endsWith('/identify')) {
-        const game = await identify(req, env, ctx, ip);
+        const game = await identify(req, env, ip);
         return game ? json({ game }, headers) : json({ error: 'Image invalide' }, headers, 400);
       }
       if (path.endsWith('/report')) return (await report(req, env)) ? json({ ok: true }, headers) : json({ error: 'Réponse manquante' }, headers, 400);
@@ -405,8 +232,8 @@ export default {
       const msg = String((e as Error)?.message ?? e);
       if (/4006|neuron|quota|limit|429|3040|capacity/i.test(msg))
         return json({ error: TOTAL_LIMIT_MESSAGE }, headers, 429);
-      console.error('Erreur Lumo', msg);
-      return json({ error: 'Lumo a rencontré une erreur, réessayez dans un instant.', detail: msg.slice(0, 300) }, headers, 502);
+      console.error('Erreur du service', msg);
+      return json({ error: 'Gobelune a rencontré une erreur, réessayez dans un instant.', detail: msg.slice(0, 300) }, headers, 502);
     }
   },
 };

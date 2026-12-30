@@ -75,8 +75,8 @@ export default function GameDetail() {
               <span>complexité {game.complexity?.toFixed(1) ?? ''}</span>
             </div>
             <div>
-              <b>{(game.myRating ?? game.rating)?.toFixed(1) ?? '—'}</b>
-              <span>{game.myRating ? 'ma note' : 'note communauté'}</span>
+              <b>{game.myRating?.toFixed(1) ?? '—'}</b>
+              <span>ma note</span>
             </div>
             <div>
               <b>{plays.length}</b>
