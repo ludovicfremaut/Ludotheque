@@ -69,8 +69,6 @@ export interface CatalogRow {
   c?: string[];
   /** Codes-barres */
   e?: string[];
-  /** Éditeur, s'il n'y en a qu'un */
-  b?: string;
 }
 
 /** Jeu du catalogue. Une valeur absente est inconnue : on la fait compléter, on ne l'invente pas. */

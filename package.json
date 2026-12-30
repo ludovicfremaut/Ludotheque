@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
+    "check:web": "node scripts/web-check.mjs",
     "catalogue": "node scripts/catalogue.ts",
     "cap:sync": "npm run build && npx cap sync"
   },

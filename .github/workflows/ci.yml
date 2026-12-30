@@ -45,6 +45,8 @@ jobs:
       - run: npm run build
         env:
           VITE_SERVICE_URL: https://ludotheque-lumo.fremaut.workers.dev
+      - name: L'app dans Chrome (serveurs appelés, ajout de jeux, écrans)
+        run: npm run check:web
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name != 'pull_request'
         with:

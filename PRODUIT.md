@@ -26,7 +26,7 @@ Fiches lues le 30/12/2026. La date entre parenthèses est celle de la copie de l
 
 [Myludo](https://www.myludo.fr) (lu le 30/12/2026) est gratuit et connu en France, mais sa page ne cite pas d'app de store. On lit ses exports CSV.
 
-**Ce que les stores refuseraient.** Des données ou images de tiers sans autorisation (Apple 5.2.2), un simple site emballé (4.2). Réponses : `stores/`.
+**Ce que les stores refuseraient.** Des données ou images de tiers sans autorisation (Apple 5.2.2), un simple site emballé (4.2). Réponses : `stores/conformite.md`.
 
 **RGPD.** Collection, parties et photos restent sur l'appareil, sauf si la personne accepte une IA en ligne. Ce qui en sort est décrit dans `public/confidentialite.html`.
 

@@ -2,13 +2,12 @@
 
 **Mis à jour le 30/12/2026.** Le détail des tâches est dans les tickets, privés, de `direction`.
 
-**Fait.** Version 2.1.0 en ligne sur le web. Les deux apps se fabriquent et passent leurs essais. Icônes, captures, textes et confidentialité prêts. Recherche de secrets dans la CI.
+**Fait.** Version 2.2.0 : catalogue libre de 5 950 jeux, vignettes dessinées, compagnon renommé Gobelune, aucune donnée de Philibert ni de BoardGameGeek. Fiches, captures, confidentialité et `stores/conformite.md` refaites.
 
-**En cours.** Rendre l'app acceptable aux stores :
-1. retirer toute donnée de Philibert et de BoardGameGeek, avec un catalogue sous licence libre ;
-2. donner un autre nom au compagnon ;
-3. écrire `stores/conformite.md`, refaire les fiches et les captures.
+**En cours.** Rien.
 
-**Bloqué.** Ne pas envoyer la version 2.1.0 aux stores (`stores/PUBLIER.md`).
+**Attend l'éditeur.** Les gestes de `stores/PUBLIER.md` : nom à vérifier, statut de vendeur, clés, essai sur un vrai téléphone, envoi.
 
-**Réservé à l'éditeur.** Clés de signature, statut de vendeur, envoi en validation.
+**Point faible connu.** Un code-barres sur cinq seulement est reconnu (`decisions/0002-catalogue-libre.md`).
+
+**Prochaine action.** Corriger ce que l'essai sur téléphone fera voir.

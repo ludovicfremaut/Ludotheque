@@ -48,19 +48,18 @@ await Promise.all(
           FILTER(?k = "liens" || lang(?l) IN ("fr", "en", "mul")) }`)),
       );
       facts.push(
-        ...(await sparql(`SELECT ?g ?k ?v ?l WHERE { VALUES ?g { ${v} }
+        ...(await sparql(`SELECT ?g ?k ?v WHERE { VALUES ?g { ${v} }
           { ?g wdt:P1872 ?v BIND("min" AS ?k) } UNION { ?g wdt:P1873 ?v BIND("max" AS ?k) } UNION { ?g wdt:P2899 ?v BIND("age" AS ?k) }
           UNION { ?g p:P2047/psn:P2047/wikibase:quantityAmount ?v BIND("secondes" AS ?k) }
           UNION { ?g wdt:P577 ?v BIND("date" AS ?k) } UNION { ?g wdt:P571 ?v BIND("date" AS ?k) } UNION { ?g wdt:P3962 ?v BIND("ean" AS ?k) }
-          UNION { ?g wdt:P31 ?v BIND("nature" AS ?k) } UNION { ?g wdt:P136 ?v BIND("genre" AS ?k) } UNION { ?g wdt:P4151 ?v BIND("genre" AS ?k) }
-          UNION { ?g wdt:P123 ?v . ?v rdfs:label ?l FILTER(lang(?l) IN ("fr", "en", "mul")) BIND("editeur" AS ?k) } }`)),
+          UNION { ?g wdt:P31 ?v BIND("nature" AS ?k) } UNION { ?g wdt:P136 ?v BIND("genre" AS ?k) } UNION { ?g wdt:P4151 ?v BIND("genre" AS ?k) } }`)),
       );
     }
   }),
 );
 
-interface Entry { label: Record<string, string>; alias: Set<string>; links: number; f: Record<string, string[]>; publishers: Map<string, Record<string, string>> }
-const games = new Map<string, Entry>(ids.map((x) => [x, { label: {}, alias: new Set(), links: 0, f: {}, publishers: new Map() }]));
+interface Entry { label: Record<string, string>; alias: Set<string>; links: number; f: Record<string, string[]> }
+const games = new Map<string, Entry>(ids.map((x) => [x, { label: {}, alias: new Set(), links: 0, f: {} }]));
 for (const r of names) {
   const g = games.get(id(r.g))!;
   if (r.k!.value === 'liens') g.links = Number(r.l!.value);
@@ -69,13 +68,10 @@ for (const r of names) {
 }
 for (const r of facts) {
   const g = games.get(id(r.g))!;
-  if (r.k!.value === 'editeur') {
-    const p = g.publishers.get(id(r.v)) ?? {};
-    p[r.l!['xml:lang']!] = r.l!.value;
-    g.publishers.set(id(r.v), p);
-  } else (g.f[r.k!.value] ??= []).push(r.k!.value === 'nature' || r.k!.value === 'genre' ? id(r.v) : r.v!.value);
+  (g.f[r.k!.value] ??= []).push(r.k!.value === 'nature' || r.k!.value === 'genre' ? id(r.v) : r.v!.value);
 }
 
+// L'éditeur n'est pas repris : Wikidata n'en cite souvent qu'un, celui d'un autre pays.
 const best = (l: Record<string, string>) => l.fr ?? l.mul ?? l.en;
 const ints = (v: string[] = [], min: number, max: number) => v.map(Number).filter((n) => Number.isInteger(n) && n >= min && n <= max);
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
@@ -104,7 +100,6 @@ for (const [q, g] of games) {
     const f = a ? fold(a) : '';
     return f.length > 1 && /[\p{Script=Latin}\d]/u.test(f) && !seen.has(f) && !!seen.add(f);
   });
-  const publisher = g.publishers.size === 1 ? (best([...g.publishers.values()][0]) ?? '') : ''; // plusieurs éditeurs : on ne devine pas
   const min = mins.length ? Math.min(...mins) : 0;
   const max = maxs.length ? Math.max(...maxs) : 0;
   const ok = min && max && min <= max;
@@ -117,7 +112,6 @@ for (const [q, g] of games) {
     ...(cats.length && { c: cats }),
     ...(eans.length && { e: eans }),
     ...(alias.length && { o: alias.slice(0, 6) }),
-    ...(publisher && { b: publisher }),
   });
 }
 

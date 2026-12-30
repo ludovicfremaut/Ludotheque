@@ -37,30 +37,30 @@ const { lines } = await PhoneAi.readText({ image: canvas.toDataURL('image/jpeg')
 report.lines = lines;
 if (!lines.some((l) => /akropolis/i.test(l.text) && l.height > 0.1)) throw new Error(`Titre mal lu : ${JSON.stringify(lines)}`);
 
-// Lumo répond, sans jamais passer par l'IA de la version web.
-location.hash = '#/lumo';
-const chip = await until('Lumo', () => button(/Mes stats/));
+// Gobelune répond, sans jamais passer par l'IA de la version web.
+location.hash = '#/compagnon';
+const chip = await until('Gobelune', () => button(/Mes stats/));
 report.engine = document.querySelector('.eyebrow').textContent;
 if (/IA connectée/.test(report.engine)) throw new Error('L’app des stores ne doit pas utiliser l’IA de la version web');
 chip.click();
-await until('réponse de Lumo', () => has(/20 jeux, /));
+await until('réponse de Gobelune', () => has(/20 jeux, /));
 
 // Réglages : la section IA s'affiche.
 location.hash = '#/reglages';
-await until('réglages IA', () => has(/L’IA de Lumo/));
+await until('réglages IA', () => has(/L’IA de Gobelune/));
 
 // Aucun écran ne déborde sur le côté.
-for (const page of ['', 'tirage', 'ce-soir', 'collection', 'ajouter', 'stats', 'lumo', 'reglages']) {
+for (const page of ['', 'tirage', 'ce-soir', 'collection', 'ajouter', 'stats', 'compagnon', 'reglages']) {
   location.hash = `#/${page}`;
   await new Promise((r) => setTimeout(r, 500));
   const { scrollWidth, clientWidth } = document.documentElement;
   if (scrollWidth > clientWidth) throw new Error(`L'écran « ${page} » déborde : ${scrollWidth} > ${clientWidth}`);
 }
 
-// Le service de recherche accepte l'app.
-const news = await fetch('https://ludotheque-lumo.fremaut.workers.dev/news');
-report.news = news.status;
-if (!news.ok) throw new Error(`Recherche refusée : ${news.status}`);
+// Le service qui reçoit les signalements accepte l'app.
+const service = await fetch('https://ludotheque-lumo.fremaut.workers.dev/');
+report.service = service.status;
+if (!service.ok) throw new Error(`Service injoignable : ${service.status}`);
 location.hash = '#/';
 await new Promise((r) => setTimeout(r, 1500)); // laisse l'enregistrement se terminer
 return JSON.stringify(report);

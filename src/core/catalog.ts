@@ -22,7 +22,7 @@ export function buildCatalog(rows: CatalogRow[]): Catalog {
     if (ids.has(id)) id = `${id}-${r.y ?? r.q.toLowerCase()}`;
     if (ids.has(id)) id = `${id}-${r.q.toLowerCase()}`;
     ids.add(id);
-    return { id, name: r.n, aliases: r.o ?? [], eans: r.e ?? [], year: r.y, minPlayers: r.p?.[0], maxPlayers: r.p?.[1], minDuration: r.d?.[0], maxDuration: r.d?.[1], age: r.a, publisher: r.b, categories: r.c ?? [] };
+    return { id, name: r.n, aliases: r.o ?? [], eans: r.e ?? [], year: r.y, minPlayers: r.p?.[0], maxPlayers: r.p?.[1], minDuration: r.d?.[0], maxDuration: r.d?.[1], age: r.a, categories: r.c ?? [] };
   });
   const names = games.flatMap((game) => [game.name, ...game.aliases].map((n, i) => ({ game, words: words(n), solid: solid(n), main: i === 0 })));
   const eans = new Map<string, CatalogGame>();
@@ -118,8 +118,8 @@ export function unknownFacts(c: CatalogGame) {
 
 /** Fiche tirée du catalogue, sans champ vide : les valeurs inconnues restent absentes. */
 export function sheetOf(c: CatalogGame, ean?: string): Partial<Game> {
-  const { id, name, year, minPlayers, maxPlayers, minDuration, maxDuration, age, publisher, categories } = c;
-  const sheet = { id, name, year, minPlayers, maxPlayers, minDuration, maxDuration, age, publisher, categories, ean: ean ?? c.eans[0] };
+  const { id, name, year, minPlayers, maxPlayers, minDuration, maxDuration, age, categories } = c;
+  const sheet = { id, name, year, minPlayers, maxPlayers, minDuration, maxDuration, age, categories, ean: ean ?? c.eans[0] };
   return Object.fromEntries(Object.entries(sheet).filter(([, v]) => v !== undefined));
 }
 

@@ -16,9 +16,9 @@ describe('IA du téléphone', () => {
     expect(boxTitle([])).toEqual({ title: '', name: '', text: '' });
   });
   it('n’affiche que les liens de la boutique, jamais ceux écrits par l’IA', () => {
-    const items = [{ name: 'Azul', url: 'https://www.philibertnet.com/a' }, { name: 'Azul Duel', url: 'https://www.philibertnet.com/b' }];
+    const items = [{ name: 'Azul', url: 'https://boutique.example/a' }, { name: 'Azul Duel', url: 'https://boutique.example/b' }];
     const out = withBuyLinks('Essayez [Azul](https://faux.example/x) !', items);
-    expect(out).toContain('(https://www.philibertnet.com/a)');
+    expect(out).toContain('(https://boutique.example/a)');
     expect(out).not.toContain('faux.example');
     expect(out).not.toContain('Azul Duel');
     expect(withBuyLinks('Rien', items)).toBe('Rien');
