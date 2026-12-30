@@ -36,6 +36,7 @@ export const reportAnswer = (question: string, text: string) => post('report', {
 export interface BoxReading extends Partial<Game> {
   title?: string;
   text?: string;
+  isExpansion?: boolean;
   confidence?: number;
 }
 export const identifyBox = async (image: string) => (await post<{ game: BoxReading }>('identify', { image }, 'Identification impossible')).game;

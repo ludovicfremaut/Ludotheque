@@ -13,6 +13,8 @@ const type = (el, value) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value);
   el.dispatchEvent(new Event('input', { bubbles: true }));
 };
+/** Remplit les champs obligatoires laissés vides (joueurs, durée), comme la personne d'après la boîte. */
+const complete = () => document.querySelectorAll('input[type="number"][required]').forEach((i) => i.value || type(i, '30'));
 const go = (page) => (location.hash = `#/${page}`);
 const report = { platform: window.Capacitor.getPlatform(), done: [] };
 const ok = (what) => report.done.push(what);
@@ -53,7 +55,7 @@ await search('Mille Bornes');
 (await until('Mille Bornes dans le catalogue intégré', () => button(/Mille Bornes[\s\S]*Ajouter/))).click();
 await until('la fiche de Mille Bornes', () => {
   if (/#\/jeu\//.test(location.hash) && has(/Mille Bornes/)) return true;
-  if (has(/À vérifier sur la boîte/)) button(/Ajouter à ma ludothèque/)?.click(); // durée absente du catalogue : la fiche s'ouvre pré-remplie
+  if (has(/À lire sur la boîte/)) (complete(), setTimeout(() => button(/Ajouter à ma ludothèque/)?.click(), 100)); // durée absente du catalogue : la fiche s'ouvre pré-remplie
   document.querySelector('[role="dialog"] .btn.primary')?.click(); // déjà ajouté à un essai précédent : on confirme
 });
 ok('jeu ajouté depuis le catalogue');
@@ -103,7 +105,10 @@ for (const [name, answer] of Object.entries(outages)) {
 await search('');
 type(document.querySelector('input[aria-label="Nom du jeu à pré-remplir"]'), 'Jeu inconnu');
 (await until('le bouton de création', () => { const b = button(/Créer la fiche|Pré-remplir/); return b && !b.disabled && b; })).click();
-(await until('la fiche pré-remplie', () => has(/Compléter « Jeu inconnu »/) && button(/Ajouter à ma ludothèque/))).click();
+const save = await until('la fiche pré-remplie', () => has(/Compléter « Jeu inconnu »/) && button(/Ajouter à ma ludothèque/));
+complete();
+await new Promise((r) => setTimeout(r, 200));
+save.click();
 await until('la fiche enregistrée', () => /#\/jeu\//.test(location.hash) && has(/Jeu inconnu/));
 ok('jeu saisi à la main');
 

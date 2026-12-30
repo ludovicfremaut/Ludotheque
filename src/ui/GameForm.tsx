@@ -9,20 +9,17 @@ const list = (s: string) =>
     .map((x) => x.trim())
     .filter(Boolean);
 
+/** Fiche vierge. Joueurs et durée inconnus restent vides : le formulaire les demande au lieu de les inventer. */
 export function emptyGame(partial: Partial<Game> = {}): Game {
   return {
     id: '',
     name: '',
-    minPlayers: 2,
-    maxPlayers: 4,
-    minDuration: 30,
-    maxDuration: 45,
     categories: [],
     mechanics: [],
     status: 'owned',
     addedAt: new Date().toISOString(),
     ...partial,
-  };
+  } as Game;
 }
 
 export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer' }: { initial: Game; onSubmit: (g: Game) => void; submitLabel?: string }) {
@@ -44,8 +41,8 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
           ...g,
           name: g.name.trim(),
           id: g.id || `${slugify(g.name)}-${uid().slice(0, 4)}`,
-          maxPlayers: Math.max(g.minPlayers, g.maxPlayers),
-          maxDuration: Math.max(g.minDuration, g.maxDuration),
+          maxPlayers: Math.max(g.minPlayers, g.maxPlayers || 0),
+          maxDuration: Math.max(g.minDuration, g.maxDuration || 0),
           categories: list(cats),
           mechanics: list(mecs),
         });
@@ -95,24 +92,24 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
       </div>
       <div className="form-grid">
         <label className="field">
-          Joueurs min
-          <input className="input" type="number" min={1} value={g.minPlayers} onChange={(e) => set('minPlayers', Number(e.target.value) || 1)} />
+          Joueurs min *
+          <input className="input" type="number" min={1} required value={g.minPlayers || ''} onChange={(e) => set('minPlayers', Number(e.target.value))} />
         </label>
         <label className="field">
           Joueurs max
-          <input className="input" type="number" min={1} value={g.maxPlayers} onChange={(e) => set('maxPlayers', Number(e.target.value) || 1)} />
+          <input className="input" type="number" min={1} value={g.maxPlayers || ''} onChange={(e) => set('maxPlayers', Number(e.target.value))} />
         </label>
         <label className="field">
           Idéal à
           <input className="input" type="number" min={1} value={g.bestPlayers ?? ''} onChange={(e) => set('bestPlayers', n(e.target.value))} />
         </label>
         <label className="field">
-          Durée min (min)
-          <input className="input" type="number" min={1} value={g.minDuration} onChange={(e) => set('minDuration', Number(e.target.value) || 5)} />
+          Durée min (min) *
+          <input className="input" type="number" min={1} required value={g.minDuration || ''} onChange={(e) => set('minDuration', Number(e.target.value))} />
         </label>
         <label className="field">
           Durée max (min)
-          <input className="input" type="number" min={1} value={g.maxDuration} onChange={(e) => set('maxDuration', Number(e.target.value) || 5)} />
+          <input className="input" type="number" min={1} value={g.maxDuration || ''} onChange={(e) => set('maxDuration', Number(e.target.value))} />
         </label>
         <label className="field">
           Âge min

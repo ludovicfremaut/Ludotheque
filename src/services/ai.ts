@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { atHome, BOX_PROMPT, boxTitle, buyLinks, COMPANION_SYSTEM, FICHE_PROMPT, gameLines, ideas, matchBox, parseJson, parseQuery, suggest, withBuyLinks, type CatalogGame, type Game, type Loan, type Play } from '../core';
+import { atHome, BOX_PROMPT, boxTitle, buyLinks, COMPANION_SYSTEM, FICHE_PROMPT, gameLines, ideas, matchBox, mergeFound, parseJson, parseQuery, suggest, withBuyLinks, type CatalogGame, type Game, type Loan, type Play } from '../core';
 import { loadCatalog } from './catalog';
 import { requireAiConsent } from './consent';
 import { askService, enrichByName, identifyBox, SERVICE_URL, type BoxReading, type ChatMessage } from './online';
@@ -132,6 +132,8 @@ export async function identify(image: string): Promise<IdentifiedBox> {
   // Lecture du titre par le téléphone, puis recherche dans le catalogue de l'app : rien n'est envoyé.
   if (!box.title && !box.name && isNative) box = boxTitle((await PhoneAi.readText({ image: image.replace(/^data:[^,]+,/, '') })).lines);
   if (!box.title && !box.name) return { title: '', candidates: [], sure: false };
-  const { title: _t, text: _x, confidence, ...guess } = read;
-  return { title: box.title || box.name, ...matchBox(await loadCatalog(), box), guess: (confidence ?? 0) >= 0.5 ? guess : undefined };
+  const title = box.title || box.name;
+  // L'IA peut s'écarter du format demandé : mergeFound ne garde que des champs connus et bien formés.
+  const guess = (read.confidence ?? 0) >= 0.5 ? mergeFound({ name: title }, read as Record<string, unknown>) : undefined;
+  return { title, ...matchBox(await loadCatalog(), { ...box, expansion: read.isExpansion === true }), guess };
 }

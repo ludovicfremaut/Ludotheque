@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { atHome, buyLinks, collectionStats, daysSince, describeCriteria, draw, durationLabel, ideas, lastPlayed, parseQuery, playersLabel, plural, sheetOf, suggest, uid, type Catalog, type CatalogGame, type Game, type Loan, type Play } from '../core';
 import { chat, useAi } from '../services/ai';
 import { ConsentError } from '../services/consent';
@@ -106,7 +106,9 @@ export default function Companion() {
   const news = useMemo(() => (catalog ? ideas(catalog, games) : []), [catalog, games]);
   const { page, pages, slice, setPage } = usePaged('decouvrir', news, 6, 'local');
   const newsTop = useRef<HTMLElement>(null);
+  const nav = useNavigate();
   const wish = (n: CatalogGame) => {
+    if (!n.minPlayers || !n.minDuration) return void nav('/ajouter', { state: { wish: n } });
     store.upsertGame({ ...emptyGame(sheetOf(n)), id: `${n.id}-${uid().slice(0, 4)}`, status: 'wishlist' });
     toast(`${n.name} ajouté à vos envies 💜`);
   };

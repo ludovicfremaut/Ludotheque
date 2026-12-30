@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { decodeCsv, findByEan, importCsv, isDuplicate, isValidEan, matchCatalogByName, mergeFound, playersLabel, sameMaker, searchCatalog, sheetOf, slugify, uid, unknownFacts, type CatalogGame, type Game } from '../core';
 import { canIdentify, enrich, identify, useAi } from '../services/ai';
 import { lookupPublicBase, type PublicProduct } from '../services/barcodes';
@@ -56,9 +56,11 @@ async function resolveEan(code: string, onStep: (s: string) => void): Promise<{ 
 
 export default function AddGame() {
   const [mode, setMode] = useState<Mode>('saisie');
-  const [draft, setDraft] = useState<Game | null>(null);
+  // Envie venue de « À découvrir », dont le catalogue ne connaît pas la durée : la fiche s'ouvre pré-remplie.
+  const wish = (useLocation().state as { wish?: CatalogGame } | null)?.wish;
+  const [draft, setDraft] = useState<Game | null>(() => (wish ? emptyGame({ ...sheetOf(wish), status: 'wishlist' }) : null));
   const [formKey, setFormKey] = useState(0);
-  const [notice, setNotice] = useState<Notice | undefined>();
+  const [notice, setNotice] = useState<Notice | undefined>(() => (wish ? { check: unknownFacts(wish) } : undefined));
   const games = useStore((s) => s.games);
   const nav = useNavigate();
 
@@ -234,7 +236,7 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
       </section>
       <section className="glass card stack" ref={form} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
         <h3>{draft?.name ? `Compléter « ${draft.name} »` : 'Saisie libre'}</h3>
-        {!!notice?.check?.length && <p className="notice">👀 À vérifier sur la boîte : {notice.check.join(', ')}.</p>}
+        {!!notice?.check?.length && <p className="notice">👀 À lire sur la boîte : {notice.check.join(', ')}.</p>}
         <GameForm initial={draft ?? emptyGame()} onSubmit={onSave} submitLabel="Ajouter à ma ludothèque" />
       </section>
     </div>
@@ -394,7 +396,7 @@ function PhotoAdd({ onPick, onPrefill }: { onPick: Pick; onPrefill: Prefill }) {
       }
       if (box.sure) return onPick(box.candidates[0], { image: photo });
       // Pas de certitude : on ne choisit pas à la place de la personne (base, édition et extension sont différentes).
-      onPrefill({ name: box.title, ...box.guess, image: photo }, {
+      onPrefill({ ...(box.guess ?? { name: box.title }), image: photo }, {
         title: box.candidates.length ? `Sur la boîte, j’ai lu « ${box.title} ». Choisissez le jeu exact, ou complétez la fiche.` : `Sur la boîte, j’ai lu « ${box.title} ». Ce jeu n’est pas dans le catalogue.`,
         suggestions: box.candidates,
         check: [box.guess ? 'toute la fiche, remplie par une IA' : 'le nom, les joueurs et la durée'],
@@ -450,7 +452,7 @@ function PhotoAdd({ onPick, onPrefill }: { onPick: Pick; onPrefill: Prefill }) {
       </section>
       <section className="glass card stack">
         <h3>Comment ça marche</h3>
-        <p className="faint">1. Si le dos de la boîte est visible, le code-barres est lu directement sur la photo.</p>
+        <p className="faint">1. Si le dos de la boîte est visible, le code-barres est lu directement sur la photo. S’il n’est pas dans le catalogue, il est cherché dans la base publique Open Products Facts.</p>
         <p className="faint">2. Sinon, le titre est lu sur la face avant et cherché dans le catalogue.</p>
         <p className="faint">3. La photo devient la jaquette du jeu, stockée sur votre appareil.</p>
         {image && !busy && (

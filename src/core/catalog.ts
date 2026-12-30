@@ -28,14 +28,17 @@ export function buildCatalog(rows: CatalogRow[]): Catalog {
   const eans = new Map<string, CatalogGame>();
   for (const g of games) for (const e of g.eans) if (!eans.has(bareEan(e))) eans.set(bareEan(e), g);
   const exact = new Map<string, CatalogGame>();
-  // Le nom principal l'emporte ; un nom secondaire partagé par deux jeux ne désigne personne.
+  // Le nom principal l'emporte. Un nom porté par deux jeux (« Dune », 1979 et 2019) ne désigne personne : on fera choisir.
   const shared = new Map<string, Set<CatalogGame>>();
+  const twins = new Set<string>();
   for (const n of names) {
     if (n.main) {
-      if (!exact.has(n.solid)) exact.set(n.solid, n.game);
+      if (exact.has(n.solid)) twins.add(n.solid);
+      exact.set(n.solid, n.game);
     } else shared.set(n.solid, (shared.get(n.solid) ?? new Set()).add(n.game));
   }
-  for (const [k, set] of shared) if (set.size === 1 && !exact.has(k)) exact.set(k, [...set][0]);
+  for (const [k, set] of shared) if (set.size === 1 && !exact.has(k) && !twins.has(k)) exact.set(k, [...set][0]);
+  for (const k of twins) exact.delete(k);
   return { games, names, eans, exact };
 }
 
@@ -80,32 +83,40 @@ export function sameMaker(catalog: Catalog, ean: string, limit = 8) {
   return catalog.games.filter((g) => g.eans.some((e) => start(e) === want)).slice(0, limit);
 }
 
-/** Jeu du catalogue portant exactement ce nom (accents, casse et ponctuation ignorés). */
+/** Jeu du catalogue portant exactement ce nom (accents, casse et ponctuation ignorés), s'il est seul à le porter. */
 export const matchCatalogByName = (catalog: Catalog, name: string) => catalog.exact.get(solid(name));
 
 /** Mots sans valeur pour distinguer deux jeux. */
 const NOISE = new Set('nouvelle edition vf version francaise fr jeu jeux societe de base le la les l d du des et the a an of un une en au aux'.split(' '));
+/** Mots qui annoncent un autre produit que le jeu de base. */
+const EDITION = new Set('extension extensions expansion expansions duel duo junior kids deluxe big box legacy anniversaire anniversary collector voyage travel mini geante jumbo'.split(' '));
 const keyWords = (s: string) => words(s).split(' ').filter((x) => x && !NOISE.has(x));
 
 /**
  * Retrouve un jeu d'après le texte lu sur sa boîte. Un jeu n'est proposé que si tous les mots de son nom y figurent,
- * et le nom le plus complet gagne (« Azul Duel » avant « Azul »). `sure` : ce nom couvre aussi tout le titre lu.
+ * et le nom le plus complet gagne (« Azul Duel » avant « Azul »). `sure` : ce nom couvre aussi tout le titre lu,
+ * et rien d'autre sur la boîte n'annonce une extension, une autre édition ou un jeu plus précis.
  * Un jeu de base, une édition et une extension sont des produits différents : sans certitude, on fait choisir.
  */
-export function matchBox(catalog: Catalog, read: { text: string; title: string; name: string }, limit = 8): { candidates: CatalogGame[]; sure: boolean } {
+export function matchBox(catalog: Catalog, read: { text: string; title: string; name: string; expansion?: boolean }, limit = 8): { candidates: CatalogGame[]; sure: boolean } {
   const seen = new Set(words([read.text, read.title, read.name].join(' ')).split(' '));
   const title = new Set([...keyWords(read.title), ...keyWords(read.name)]);
   const scores = new Map<CatalogGame, number>();
+  const longest = new Map<CatalogGame, string[]>();
   for (const n of catalog.names) {
     const k = keyWords(n.words);
     if (!k.length || !k.every((x) => seen.has(x))) continue;
     // Les mots du titre comptent ; un mot perdu dans le petit texte (« risque », « carte ») ne suffit pas.
     const inTitle = k.filter((x) => title.has(x)).length;
+    if (inTitle && k.length > (longest.get(n.game)?.length ?? 0)) longest.set(n.game, k);
     if (inTitle) scores.set(n.game, Math.max(scores.get(n.game) ?? 0, inTitle * 10 + k.join('').length / 10 - (k.length - inTitle)));
   }
   const found = [...scores].sort((a, b) => b[1] - a[1]).map(([g]) => g);
   const wanted = [read.title, read.name].filter(Boolean).map((t) => matchCatalogByName(catalog, t));
-  const sure = !!found[0] && wanted.length > 0 && wanted.every((g) => g === found[0]);
+  const best = longest.get(found[0]) ?? [];
+  const other = found.slice(1).some((g) => longest.get(g)!.some((x) => !best.includes(x)));
+  const edition = [...seen].some((x) => EDITION.has(x) && !best.includes(x));
+  const sure = !!found[0] && wanted.length > 0 && wanted.every((g) => g === found[0]) && !other && !edition && !read.expansion;
   // Rien de complet : le titre lu, cherché comme si on l'avait tapé.
   const near = [read.title, read.name].filter(Boolean).flatMap((t) => searchCatalog(catalog, t, 4));
   return { candidates: [...new Set([...found, ...near])].slice(0, limit), sure };
@@ -116,10 +127,10 @@ export function unknownFacts(c: CatalogGame) {
   return [!c.minPlayers && 'le nombre de joueurs', !c.minDuration && 'la durée', !c.age && 'l’âge'].filter((x): x is string => !!x);
 }
 
-/** Fiche tirée du catalogue, sans champ vide : les valeurs inconnues restent absentes. */
+/** Fiche tirée du catalogue, sans champ vide : les valeurs inconnues restent absentes, et seul un code scanné est repris. */
 export function sheetOf(c: CatalogGame, ean?: string): Partial<Game> {
   const { id, name, year, minPlayers, maxPlayers, minDuration, maxDuration, age, categories } = c;
-  const sheet = { id, name, year, minPlayers, maxPlayers, minDuration, maxDuration, age, categories, ean: ean ?? c.eans[0] };
+  const sheet = { id, name, year, minPlayers, maxPlayers, minDuration, maxDuration, age, categories, ean };
   return Object.fromEntries(Object.entries(sheet).filter(([, v]) => v !== undefined));
 }
 

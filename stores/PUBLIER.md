@@ -2,7 +2,7 @@
 
 L'app, les fiches, les captures et la fabrication automatique sont prêtes. Voici tes gestes, dans l'ordre. Les libellés de Google sont ceux de son aide en français. L'aide d'Apple n'existe plus qu'en anglais : ses libellés sont donnés en anglais, ton écran peut les traduire.
 
-Tu as déjà les deux comptes développeur : rien à payer pour cette étape.
+Il faut un compte développeur chez Apple et chez Google.
 
 ## 1. Vérifier le nom (5 minutes)
 

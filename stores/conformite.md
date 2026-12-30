@@ -6,8 +6,8 @@ Pages officielles relues les 29 et 30/12/2026. Règles d'Apple dans leur version
 
 | Exigence | Apple | Google Play | État | Preuve |
 |---|---|---|---|---|
-| App finie, sans texte provisoire ni accès manquant | [2.1](https://developer.apple.com/app-store/review/guidelines/#app-completeness) | [fiche exacte](https://support.google.com/googleplay/android-developer/answer/9898842) | OK | Aucun compte. Démonstration en un geste. `scripts/app-check.js` ouvre chaque écran dans les deux apps |
-| Nom de 30 caractères au plus, sans marque ni prix | 2.3.7 | [métadonnées](https://support.google.com/googleplay/android-developer/answer/9898842) | OK | « Ludothèque Gobelune », 20 caractères ([décision 0003](../decisions/0003-nom-du-compagnon.md)) |
+| App finie, sans texte provisoire ni accès manquant | [2.1](https://developer.apple.com/app-store/review/guidelines/#app-completeness) | [fiche exacte](https://support.google.com/googleplay/android-developer/answer/9898842) | OK | Aucun compte. Démonstration en un geste. `scripts/app-check.js` parcourt les écrans principaux des deux apps, `npm run check:web` les ouvre tous |
+| Nom de 30 caractères au plus, sans marque ni prix | 2.3.7 | [métadonnées](https://support.google.com/googleplay/android-developer/answer/9898842) | OK | « Ludothèque Gobelune », 19 caractères ([décision 0003](../decisions/0003-nom-du-compagnon.md)) |
 | Le nom n'est pas une marque déposée | 5.2.1 | propriété intellectuelle | Éditeur | Registres illisibles depuis nos outils, étape 1 |
 | Plus qu'un site emballé | 4.2 | [spam](https://support.google.com/googleplay/android-developer/answer/9899034) | OK | Marche sans réseau, lit les boîtes et utilise l'IA sur le téléphone. `scripts/app-check-offline.js` en mode avion |
 | Différente de ce qui existe | 4.3 (b) | contenu répétitif | OK | Tirage en plusieurs modes, tournoi, compagnon sans abonnement (`PRODUIT.md`) |

@@ -6,7 +6,7 @@ import type { CatalogRow, Game } from './types';
 
 const catalog = buildCatalog(rows as unknown as CatalogRow[]);
 const game = (name: string, extra: Partial<Game> = {}) => ({ mechanics: [], status: 'owned', addedAt: '2026-01-01', ...sheetOf(matchCatalogByName(catalog, name)!), ...extra }) as Game;
-const games: Game[] = catalog.games.filter((c) => c.minPlayers && c.minDuration).slice(0, 65).map((c) => game(c.name));
+const games: Game[] = catalog.games.filter((c) => c.minPlayers && c.minDuration).slice(0, 65).map((c) => ({ mechanics: [], status: 'owned', addedAt: '2026-01-01', ...sheetOf(c) }) as unknown as Game);
 
 describe('classification', () => {
   it('reconnaît un coopératif et un duel', () => {
@@ -115,6 +115,16 @@ describe('photo d’une boîte', () => {
     const r = read('7 Wonders Duel');
     expect([r.candidates[0].name, r.sure]).toEqual(['7 Wonders Duel', true]);
     expect(read('Splendor extension Inconnue').sure).toBe(false);
+    // Mention écrite en petit, hors du titre lu.
+    for (const [title, small] of [['WINGSPAN', 'Extension Europe'], ['7 WONDERS', 'Duel'], ['7 WONDERS', 'Leaders'], ['DIXIT', 'Odyssey'], ['CARCASSONNE', 'Extension 1']])
+      expect(read(title, `${title} ${small}`).sure, small).toBe(false);
+    expect(matchBox(catalog, { title: 'Wingspan', name: 'Wingspan', text: 'Wingspan', expansion: true }).sure).toBe(false);
+  });
+  it('fait choisir entre deux jeux du même nom', () => {
+    const r = read('Dune');
+    expect(r.sure).toBe(false);
+    expect(r.candidates.filter((g) => g.name === 'Dune').length).toBeGreaterThan(1);
+    expect(matchCatalogByName(catalog, 'Dune')).toBeUndefined();
   });
   it('ne propose rien d’assuré pour une boîte inconnue', () => {
     expect(read('Zorblax quantique').sure).toBe(false);
@@ -136,6 +146,9 @@ describe('images et achats', () => {
     const list = ideas(catalog, games, 10, 2026);
     expect(list.length).toBeGreaterThan(3);
     for (const g of list) expect(games.some((x) => x.name === g.name)).toBe(false);
+  });
+  it('ne garde de l’IA que des champs bien formés', () => {
+    expect(mergeFound({ name: 'X' }, { categories: 'Famille, Cartes', minPlayers: '2', isExpansion: true })).toEqual({ name: 'X', minPlayers: 2 });
   });
   it('écrit de simples liens de recherche', () => {
     expect(buyLinks('Dé & Cie').every((l) => l.url.startsWith('https://') && l.url.endsWith('D%C3%A9%20%26%20Cie'))).toBe(true);
