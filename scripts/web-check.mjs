@@ -74,7 +74,7 @@ async function add(page, url, typed) {
   const complete = page.url().includes('#/jeu/');
   if (!complete) {
     // Une valeur inconnue du catalogue reste vide : on la saisit, comme la personne.
-    for (const label of ['Joueurs min', 'Durée min']) {
+    for (const label of ['Joueurs min', 'Joueurs max', 'Durée min']) {
       const field = page.getByLabel(label);
       if (!(await field.inputValue())) await field.fill(label === 'Durée min' ? '30' : '2');
     }

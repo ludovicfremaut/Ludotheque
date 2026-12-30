@@ -117,15 +117,18 @@ export interface CsvImportResult {
   games: Game[];
   skipped: number;
   mapped: string[];
+  /** Jeux dont le fichier ne donne pas les joueurs ou la durée : des valeurs par défaut les remplacent. */
+  unknown: { players: Set<string>; duration: Set<string> };
 }
 
 export function importCsv(text: string, now = new Date().toISOString()): CsvImportResult {
   const rows = parseCsv(text);
-  if (rows.length < 2) return { games: [], skipped: 0, mapped: [] };
+  if (rows.length < 2) return { games: [], skipped: 0, mapped: [], unknown: { players: new Set(), duration: new Set() } };
   const map = mapHeaders(rows[0]);
   const get = (r: string[], f: string) => (map[f] !== undefined ? r[map[f]]?.trim() : undefined);
   const games: Game[] = [];
   let skipped = 0;
+  const unknown = { players: new Set<string>(), duration: new Set<string>() };
   for (const r of rows.slice(1)) {
     const name = get(r, 'name');
     if (!name) {
@@ -153,8 +156,11 @@ export function importCsv(text: string, now = new Date().toISOString()): CsvImpo
     let myRating = map.myRating !== map.rating ? num(get(r, 'myRating')) : undefined;
     if (myRating && myRating > 10) myRating = myRating / 10;
     const ean = get(r, 'ean')?.replace(/\D/g, '') || undefined;
+    const id = `${slugify(name)}-${uid().slice(0, 4)}`;
+    if (!(num(get(r, 'minPlayers')) ?? pMin)) unknown.players.add(id);
+    if (!(num(get(r, 'minDuration')) ?? dMin)) unknown.duration.add(id);
     games.push({
-      id: `${slugify(name)}-${uid().slice(0, 4)}`,
+      id,
       name,
       year: num(get(r, 'year')),
       ean,
@@ -179,7 +185,7 @@ export function importCsv(text: string, now = new Date().toISOString()): CsvImpo
       addedAt: now,
     });
   }
-  return { games, skipped, mapped: Object.keys(map) };
+  return { games, skipped, mapped: Object.keys(map), unknown };
 }
 
 const esc = (v: unknown) => {

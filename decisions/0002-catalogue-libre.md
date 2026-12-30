@@ -17,7 +17,7 @@
 |---|---|
 | Par nom | 63 sur 65 trouvés |
 | Fiche entièrement remplie (joueurs, durée, âge) | 27 sur 65 |
-| Par titre lu sur la boîte | 60 sur 65 sûrs, 4 à choisir dans une liste |
+| Par titre lu sur la boîte | 55 sur 65 : le bon jeu est proposé en premier. 9 : à choisir dans une liste. La personne confirme toujours |
 | Par code-barres | 8 sur 43 : 6 dans Wikidata, 2 dans Open Products Facts |
 
 Le scan perd donc beaucoup. Quand un code est inconnu, on tape le nom et le code reste sur la fiche. Une collection déjà enregistrée n'est pas modifiée : ses anciennes images restent dans les données, mais ne sont plus affichées.

@@ -85,7 +85,7 @@ export default function AddGame() {
     if (games.some((x) => x.id === g.id)) g = { ...g, id: `${slugify(g.name)}-${uid().slice(0, 4)}` };
     store.upsertGame(g);
     toast(`« ${g.name} » ajouté ✨`);
-    nav(`/jeu/${g.id}`);
+    nav(`/jeu/${g.id}`, { replace: !!wish }); // « Retour » ne rouvre pas une envie déjà enregistrée
   };
   /** Jeu du catalogue : ajouté d'un geste si ses joueurs et sa durée sont connus, sinon fiche à compléter. */
   const pick: Pick = (c, extra = {}) => {
@@ -394,10 +394,9 @@ function PhotoAdd({ onPick, onPrefill }: { onPick: Pick; onPrefill: Prefill }) {
         toast('Titre illisible. Reprenez la boîte de face, ou tapez son nom.');
         return onPrefill({ image: photo });
       }
-      if (box.sure) return onPick(box.candidates[0], { image: photo });
-      // Pas de certitude : on ne choisit pas à la place de la personne (base, édition et extension sont différentes).
+      // Jamais d'ajout direct depuis une photo : une extension ou une édition absente du catalogue passerait pour le jeu de base.
       onPrefill({ ...(box.guess ?? { name: box.title }), image: photo }, {
-        title: box.candidates.length ? `Sur la boîte, j’ai lu « ${box.title} ». Choisissez le jeu exact, ou complétez la fiche.` : `Sur la boîte, j’ai lu « ${box.title} ». Ce jeu n’est pas dans le catalogue.`,
+        title: box.sure ? `Sur la boîte, j’ai lu « ${box.title} ». Si c’est bien « ${box.candidates[0].name} », choisissez-le. Pour une extension ou une autre édition, complétez la fiche.` : box.candidates.length ? `Sur la boîte, j’ai lu « ${box.title} ». Choisissez le jeu exact, ou complétez la fiche.` : `Sur la boîte, j’ai lu « ${box.title} ». Ce jeu n’est pas dans le catalogue.`,
         suggestions: box.candidates,
         check: [box.guess ? 'toute la fiche, remplie par une IA' : 'le nom, les joueurs et la durée'],
       });
@@ -467,7 +466,7 @@ function PhotoAdd({ onPick, onPrefill }: { onPick: Pick; onPrefill: Prefill }) {
 
 function CsvAdd() {
   const games = useStore((s) => s.games);
-  const [preview, setPreview] = useState<ReturnType<typeof importCsv> | null>(null);
+  const [preview, setPreview] = useState<(ReturnType<typeof importCsv> & { guessed: number }) | null>(null);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const nav = useNavigate();
@@ -475,18 +474,19 @@ function CsvAdd() {
   const read = async (f: File) => {
     const [res, catalog] = await Promise.all([f.arrayBuffer().then((b) => importCsv(decodeCsv(b))), loadCatalog()]);
     if (!res.games.length) toast('Aucun jeu trouvé : vérifiez que le fichier a une colonne « Nom »');
-    // Le catalogue complète les colonnes absentes du fichier, jamais celles que la personne a remplies.
+    // Le catalogue complète les cases vides du fichier, jamais celles que la personne a remplies.
+    let guessed = 0;
     res.games = res.games.map((g) => {
       const c = matchCatalogByName(catalog, g.name);
+      if ((res.unknown.players.has(g.id) && !c?.minPlayers) || (res.unknown.duration.has(g.id) && !c?.minDuration)) guessed++;
       if (!c) return g;
       const { id: _i, name: _n, ...sheet } = sheetOf(c, g.ean);
-      const has = (k: string) => res.mapped.includes(k);
-      if (has('players') || has('minPlayers') || has('maxPlayers')) delete sheet.minPlayers, delete sheet.maxPlayers;
-      if (has('duration') || has('minDuration') || has('maxDuration')) delete sheet.minDuration, delete sheet.maxDuration;
+      if (!res.unknown.players.has(g.id)) delete sheet.minPlayers, delete sheet.maxPlayers;
+      if (!res.unknown.duration.has(g.id)) delete sheet.minDuration, delete sheet.maxDuration;
       const own = Object.fromEntries(Object.entries(g).filter(([k, v]) => v !== undefined && !(Array.isArray(v) && !v.length) && !(k in sheet && /^(min|max)(Players|Duration)$/.test(k))));
       return { ...g, ...sheet, ...own } as Game;
     });
-    setPreview(res);
+    setPreview({ ...res, guessed });
   };
   const fresh = (preview?.games ?? []).reduce<Game[]>((out, g) => (isDuplicate(games, g) || isDuplicate(out, g) ? out : [...out, g]), []);
 
@@ -519,6 +519,7 @@ function CsvAdd() {
             <b>{preview.games.length}</b> jeux lus, <b>{fresh.length}</b> nouveaux
             {preview.skipped ? `, ${preview.skipped} lignes ignorées` : ''}. Colonnes reconnues : <span className="faint">{preview.mapped.join(', ')}</span>
           </p>
+          {!!preview.guessed && <p className="faint">⚠️ Joueurs ou durée absents pour {preview.guessed} {preview.guessed > 1 ? 'jeux' : 'jeu'} : l’app met 1 à 4 joueurs et 30 min. À corriger sur leur fiche.</p>}
           <Shelf id="import-csv" min={110}>
             {fresh.map((g) => (
               <div key={g.id} className="stack" style={{ gap: 6 }}>

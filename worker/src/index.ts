@@ -144,10 +144,10 @@ async function identify(req: Request, env: Env, ip: string) {
   if (!/^data:image\/(?:jpeg|png|webp);base64,/.test(image ?? '') || image!.length > 6_000_000) return null;
   if (model && VISION_MODELS.includes(model)) return identifyWith(env, model, image!, ip);
   let game = await identifyWith(env, VISION_MODEL, image!, ip);
-  if (!game.name) {
+  if (!game.title) {
     // Second avis : un autre modèle gratuit. Moins fiable, donc confiance plafonnée (fiche à vérifier).
     const second = await identifyWith(env, FALLBACK_VISION_MODEL, image!, ip).catch(() => null);
-    if (second?.name) game = { ...second, confidence: Math.min(Number(second.confidence) || 0, 0.5) };
+    if (second?.title) game = { ...second, confidence: Math.min(Number(second.confidence) || 0, 0.5) };
   }
   return game;
 }

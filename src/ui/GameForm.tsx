@@ -96,8 +96,8 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
           <input className="input" type="number" min={1} required value={g.minPlayers || ''} onChange={(e) => set('minPlayers', Number(e.target.value))} />
         </label>
         <label className="field">
-          Joueurs max
-          <input className="input" type="number" min={1} value={g.maxPlayers || ''} onChange={(e) => set('maxPlayers', Number(e.target.value))} />
+          Joueurs max *
+          <input className="input" type="number" min={g.minPlayers || 1} required value={g.maxPlayers || ''} onChange={(e) => set('maxPlayers', Number(e.target.value))} />
         </label>
         <label className="field">
           Idéal à
@@ -108,7 +108,7 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
           <input className="input" type="number" min={1} required value={g.minDuration || ''} onChange={(e) => set('minDuration', Number(e.target.value))} />
         </label>
         <label className="field">
-          Durée max (min)
+          Durée max (min), si différente
           <input className="input" type="number" min={1} value={g.maxDuration || ''} onChange={(e) => set('maxDuration', Number(e.target.value))} />
         </label>
         <label className="field">

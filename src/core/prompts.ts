@@ -16,7 +16,7 @@ Omets les champs que tu ne connais pas avec certitude. Si tu ne connais pas ce j
 
 export const BOX_PROMPT = `Lis cette boîte de jeu de société. Un jeu de base, une édition et une extension sont des produits différents : ne simplifie jamais le titre.
 Réponds UNIQUEMENT avec un objet JSON :
-{"text": "tout le texte lisible, mot pour mot", "title": "titre complet exact avec ses mots d'édition ou d'extension", "name": "nom complet tel qu'il est vendu en France"}
+{"text": "tout le texte lisible, mot pour mot", "title": "titre complet exact avec ses mots d'édition ou d'extension", "name": "nom complet tel qu'il est vendu en France", "isExpansion": true si c'est une extension, sinon false}
 Si tu ne vois pas de boîte de jeu, laisse les champs vides.`;
 
 /** Un jeu par ligne, court pour tenir dans la mémoire d'un petit modèle. */
