@@ -2,7 +2,7 @@ import type { Game } from './types';
 import { fold } from './util';
 
 /** Consignes données à l'IA du téléphone ou à celle de l'utilisateur. */
-export const LUMO_SYSTEM = `Tu es Lumo, le compagnon de table de l'application Ludothèque.
+export const COMPANION_SYSTEM = `Tu es Gobelune, le compagnon de table de l'application Ludothèque.
 Tu parles français, avec chaleur et concision : 6 phrases maximum.
 Tu conseilles uniquement des jeux présents dans les listes fournies, avec leur nom exact et leurs caractéristiques exactes. N'invente jamais un jeu ni un chiffre : si la liste ne convient pas, dis-le.
 Tu ne parles que de jeux de société et de soirées jeux : décline gentiment tout autre sujet.
@@ -16,14 +16,14 @@ Omets les champs que tu ne connais pas avec certitude. Si tu ne connais pas ce j
 
 export const BOX_PROMPT = `Lis cette boîte de jeu de société. Un jeu de base, une édition et une extension sont des produits différents : ne simplifie jamais le titre.
 Réponds UNIQUEMENT avec un objet JSON :
-{"text": "tout le texte lisible, mot pour mot", "title": "titre complet exact avec ses mots d'édition ou d'extension", "name": "nom complet tel qu'il est vendu en France"}
+{"text": "tout le texte lisible, mot pour mot", "title": "titre complet exact avec ses mots d'édition ou d'extension", "name": "nom complet tel qu'il est vendu en France", "isExpansion": true si c'est une extension, sinon false}
 Si tu ne vois pas de boîte de jeu, laisse les champs vides.`;
 
 /** Un jeu par ligne, court pour tenir dans la mémoire d'un petit modèle. */
-export function gameLines(games: Pick<Game, 'name' | 'minPlayers' | 'maxPlayers' | 'maxDuration' | 'complexity' | 'categories'>[], max: number) {
+export function gameLines(games: (Pick<Game, 'name' | 'minPlayers' | 'maxPlayers' | 'complexity' | 'categories'> & { maxDuration?: number })[], max: number) {
   let out = '';
   for (const g of games) {
-    const line = `- ${g.name} : ${g.minPlayers} à ${g.maxPlayers} joueurs, ${g.maxDuration} min${g.complexity ? `, complexité ${g.complexity}/5` : ''}${g.categories.length ? `, ${g.categories.slice(0, 3).join(', ')}` : ''}\n`;
+    const line = `- ${g.name} : ${g.minPlayers} à ${g.maxPlayers} joueurs${g.maxDuration ? `, ${g.maxDuration} min` : ''}${g.complexity ? `, complexité ${g.complexity}/5` : ''}${g.categories.length ? `, ${g.categories.slice(0, 3).join(', ')}` : ''}\n`;
     if (out.length + line.length > max) break;
     out += line;
   }
@@ -35,7 +35,7 @@ export function withBuyLinks(text: string, items: { name: string; url: string }[
   const clean = text.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, '').trim();
   const said = ` ${fold(clean).replace(/[^a-z0-9]+/g, ' ')} `;
   const cited = items.filter((i) => said.includes(` ${fold(i.name).replace(/[^a-z0-9]+/g, ' ').trim()} `)).slice(0, 5);
-  return cited.length ? `${clean}\n\n${cited.map((i) => `• [${i.name.replace(/[[\]]/g, '')} sur Philibert](${i.url})`).join('\n')}` : clean;
+  return cited.length ? `${clean}\n\n${cited.map((i) => `• [${i.name.replace(/[[\]]/g, '')} chez Philibert](${i.url})`).join('\n')}` : clean;
 }
 
 export function parseJson(text: string): Record<string, unknown> {

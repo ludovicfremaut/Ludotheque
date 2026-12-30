@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { classify, durationLabel, FAMILY_EMOJI, FAMILY_LABEL, hueOf, initials, playersLabel, type Game } from '../core';
+import { classify, durationLabel, FAMILY_EMOJI, FAMILY_LABEL, hueOf, initials, ownImage, playersLabel, type Game } from '../core';
 import { PRIVACY_URL } from '../services/native';
 import { useStore } from '../services/store';
+import { Vignette } from './Vignette';
 
 export function Orbs() {
   return (
@@ -14,17 +15,18 @@ export function Orbs() {
   );
 }
 
-export function Cover({ game, className = '' }: { game: Pick<Game, 'name' | 'image'>; className?: string }) {
+export function Cover({ game, className = '' }: { game: Partial<Game> & { name: string }; className?: string }) {
+  const image = ownImage(game.image);
   const [broken, setBroken] = useState<string>();
-  if (game.image && broken !== game.image)
+  if (image && broken !== image)
     return (
       <div className={`cover ${className}`}>
-        <img src={game.image} alt={game.name} loading="lazy" referrerPolicy="no-referrer" onError={() => setBroken(game.image)} />
+        <img src={image} alt={game.name} loading="lazy" onError={() => setBroken(image)} />
       </div>
     );
   return (
-    <div className={`cover gen ${className}`} style={{ '--h': hueOf(game.name) } as CSSProperties} aria-label={game.name}>
-      <span className="ini">{initials(game.name)}</span>
+    <div className={`cover gen ${className}`} style={{ '--h': hueOf(game.name) } as CSSProperties} role="img" aria-label={game.name}>
+      <Vignette game={game} initials={initials(game.name)} />
     </div>
   );
 }
@@ -209,7 +211,7 @@ export function Empty({ icon, title, children }: { icon: string; title: string; 
   );
 }
 
-/** Rendu Markdown minimal (liens, gras, listes) pour les réponses de Lumo. */
+/** Rendu Markdown minimal (liens, gras, listes) pour les réponses du compagnon. */
 export function MiniMarkdown({ text }: { text: string }) {
   const parts: ReactNode[] = [];
   const re = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*]+)\*\*/g;

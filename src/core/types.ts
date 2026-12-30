@@ -18,9 +18,9 @@ export interface Game {
   minDuration: number;
   maxDuration: number;
   age?: number;
-  /** Poids 1 (léger) → 5 (expert), échelle BGG */
+  /** De 1 (léger) à 5 (expert) */
   complexity?: number;
-  /** Note communauté sur 10 */
+  /** Note moyenne d'un fichier importé par la personne : gardée pour l'export, jamais affichée. */
   rating?: number;
   /** Note perso sur 10 */
   myRating?: number;
@@ -52,18 +52,39 @@ export interface Loan {
   returnedAt?: string;
 }
 
-export type CatalogGame = Omit<Game, 'status' | 'addedAt'>;
+/** Ligne de src/data/catalog.json, tirée de Wikidata. Les clés sont courtes parce que l'app embarque des milliers de lignes. */
+export interface CatalogRow {
+  /** Identifiant Wikidata */
+  q: string;
+  /** Nom français, sinon international */
+  n: string;
+  /** Autres noms : anglais, titres alternatifs */
+  o?: string[];
+  y?: number;
+  /** Joueurs, minimum et maximum */
+  p?: [number, number];
+  /** Durée en minutes, minimum et maximum */
+  d?: [number, number];
+  a?: number;
+  c?: string[];
+  /** Codes-barres */
+  e?: string[];
+}
 
-export interface Release {
+/** Jeu du catalogue. Une valeur absente est inconnue : on la fait compléter, on ne l'invente pas. */
+export interface CatalogGame {
+  id: string;
   name: string;
-  minPlayers: number;
-  maxPlayers: number;
-  duration: number;
-  age: number;
-  kind: string;
-  pitch: string;
-  tags: string[];
-  year: number;
+  aliases: string[];
+  eans: string[];
+  year?: number;
+  minPlayers?: number;
+  maxPlayers?: number;
+  minDuration?: number;
+  maxDuration?: number;
+  age?: number;
+  publisher?: string;
+  categories: string[];
 }
 
 export interface Criteria {

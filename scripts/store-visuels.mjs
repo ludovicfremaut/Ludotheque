@@ -43,8 +43,7 @@ if (!process.argv.includes('--captures')) {
   await draw(sized(square, 512), 512, 512, 'stores/captures/google-play-icone-512.png');
 }
 
-// Captures : la vraie app, avec la collection de démonstration. Les jaquettes d'éditeurs sont bloquées
-// (elles ne nous appartiennent pas) : l'app affiche alors ses propres jaquettes dessinées.
+// Captures : la vraie app, avec la collection de démonstration et ses vignettes dessinées.
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = createServer(async (q, r) => {
   const path = new URL(q.url, 'http://x').pathname;
@@ -67,6 +66,7 @@ for (const [store, w, h, scale] of [['app-store', 1320, 2868, 3], ['google-play'
   const ctx = await browser.newContext({ viewport: css, deviceScaleFactor: scale, isMobile: true, hasTouch: true, locale: 'fr-FR', serviceWorkers: 'block' });
   await ctx.route((u) => u.hostname !== 'localhost', (r) => r.abort());
   const page = await ctx.newPage();
+  await page.clock.setFixedTime(new Date().setHours(20, 0, 0, 0)); // l'app salue selon l'heure
   await page.goto(url);
   await page.getByRole('button', { name: /démo/ }).click();
   await page.waitForTimeout(600);

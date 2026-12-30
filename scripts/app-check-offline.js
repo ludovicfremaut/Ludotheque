@@ -13,10 +13,12 @@ const type = (el, value) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, value);
   el.dispatchEvent(new Event('input', { bubbles: true }));
 };
+/** Remplit les champs obligatoires laissés vides (joueurs, durée), comme la personne d'après la boîte. */
+const complete = () => document.querySelectorAll('input[type="number"][required]').forEach((i) => i.value || type(i, '30'));
 const go = (page) => (location.hash = `#/${page}`);
 const report = { platform: window.Capacitor.getPlatform(), done: [] };
 const ok = (what) => report.done.push(what);
-const NEWS = 'https://ludotheque-lumo.fremaut.workers.dev/news';
+const SERVICE = 'https://ludotheque-lumo.fremaut.workers.dev/';
 
 const realFetch = window.fetch;
 let calls = 0;
@@ -25,7 +27,7 @@ const cut = () => Promise.reject(new TypeError('réseau coupé'));
 
 // Android est réellement en mode avion ; ailleurs, on coupe le réseau de la page.
 if (report.platform === 'android') {
-  if (await realFetch(NEWS).then(() => true, () => false)) throw new Error('Le mode avion n’est pas actif');
+  if (await realFetch(SERVICE).then(() => true, () => false)) throw new Error('Le mode avion n’est pas actif');
 } else fake(cut);
 
 await until('la collection au démarrage sans réseau', () => has(/\d+ jeux sur l/));
@@ -37,9 +39,9 @@ const search = async (name) => {
   go('ajouter');
   type(await until('le champ de recherche', () => document.querySelector('input[aria-label="Rechercher un jeu"]')), name);
 };
-const lumo = async (question, expected) => {
-  go('lumo');
-  const input = await until('le champ de Lumo', () => location.hash === '#/lumo' && has(/Envoyer/) && button(/Mes stats/) && document.querySelector('form input'));
+const companion = async (question, expected) => {
+  go('compagnon');
+  const input = await until('le champ de Gobelune', () => location.hash === '#/compagnon' && has(/Envoyer/) && button(/Mes stats/) && document.querySelector('form input'));
   const answers = () => input.closest('section').innerText.split(expected).length;
   const before = answers();
   type(input, question);
@@ -49,11 +51,12 @@ const lumo = async (question, expected) => {
 };
 
 // Ajout d'un jeu du catalogue intégré, retrouvé ensuite dans la collection.
-await search('Skyjo');
-(await until('Skyjo dans le catalogue intégré', () => button(/Skyjo[\s\S]*Ajouter/))).click();
-await until('la fiche de Skyjo', async () => {
-  if (/#\/jeu\//.test(location.hash) && has(/Skyjo/)) return true;
-  document.querySelector('[role="dialog"] .btn.primary')?.click(); // déjà dans la démo : on confirme
+await search('Mille Bornes');
+(await until('Mille Bornes dans le catalogue intégré', () => button(/Mille Bornes[\s\S]*Ajouter/))).click();
+await until('la fiche de Mille Bornes', () => {
+  if (/#\/jeu\//.test(location.hash) && has(/Mille Bornes/)) return true;
+  if (has(/À lire sur la boîte/)) (complete(), setTimeout(() => button(/Ajouter à ma ludothèque/)?.click(), 100)); // durée absente du catalogue : la fiche s'ouvre pré-remplie
+  document.querySelector('[role="dialog"] .btn.primary')?.click(); // déjà ajouté à un essai précédent : on confirme
 });
 ok('jeu ajouté depuis le catalogue');
 
@@ -63,17 +66,17 @@ go('tirage');
 await until('le résultat du tirage', () => has(/Le dé a parlé/i));
 ok('tirage au sort');
 
-// Lumo répond avec le moteur intégré.
-await lumo('un jeu pour 3 en 45 minutes', /je vous propose/);
-ok('réponse de Lumo');
+// Gobelune répond avec le moteur intégré.
+await companion('un jeu pour 3 en 45 minutes', /je vous propose/);
+ok('réponse de Gobelune');
 
-for (const [page, text] of [['ce-soir', /./], ['stats', /parties?/i], ['collection', /Skyjo/], ['reglages', /L’IA de Lumo/]]) {
+for (const [page, text] of [['ce-soir', /./], ['stats', /parties?/i], ['collection', /Mille Bornes/], ['reglages', /L’IA de Gobelune/]]) {
   go(page);
   await until(`l'écran ${page}`, () => has(text));
 }
 ok('autres écrans');
 
-// La recherche en ligne dit qu'elle est indisponible, sans bloquer la saisie à la main.
+// Un code-barres inconnu interroge une base publique : si elle ne répond pas, l'app le dit et laisse taper le nom.
 const outages = {
   'sans réseau': report.platform === 'android' ? null : cut,
   'quota épuisé (429)': () => new Response('{"error":"Trop de demandes"}', { status: 429 }),
@@ -84,10 +87,17 @@ const outages = {
 for (const [name, answer] of Object.entries(outages)) {
   if (answer) fake(answer);
   const before = calls;
-  await search(`Zorblax ${name.length}`);
-  await until(`le message d'indisponibilité, ${name}`, () => has(/Recherche en ligne indisponible/));
+  go('');
+  await new Promise((r) => setTimeout(r, 400));
+  go('ajouter');
+  (await until('le choix « Code-barres »', () => button(/Code-barres/))).click();
+  const code = await until('le champ du code', () => document.querySelector('input[inputmode="numeric"][placeholder]'));
+  type(code, '2000000000008');
+  await new Promise((r) => setTimeout(r, 200));
+  code.form.requestSubmit();
+  await until(`le message d'indisponibilité, ${name}`, () => has(/Code 2000000000008 inconnu/) && has(/Open Products Facts ne répond pas/));
   if (answer && calls === before) throw new Error(`Aucune requête n’est partie : ${name}`);
-  await lumo('mes stats', /\d+ jeux, /);
+  await companion('mes stats', /\d+ jeux, /);
   ok(name);
 }
 
@@ -95,7 +105,10 @@ for (const [name, answer] of Object.entries(outages)) {
 await search('');
 type(document.querySelector('input[aria-label="Nom du jeu à pré-remplir"]'), 'Jeu inconnu');
 (await until('le bouton de création', () => { const b = button(/Créer la fiche|Pré-remplir/); return b && !b.disabled && b; })).click();
-(await until('la fiche pré-remplie', () => has(/Compléter « Jeu inconnu »/) && button(/Ajouter à ma ludothèque/))).click();
+const save = await until('la fiche pré-remplie', () => has(/Compléter « Jeu inconnu »/) && button(/Ajouter à ma ludothèque/));
+complete();
+await new Promise((r) => setTimeout(r, 200));
+save.click();
 await until('la fiche enregistrée', () => /#\/jeu\//.test(location.hash) && has(/Jeu inconnu/));
 ok('jeu saisi à la main');
 

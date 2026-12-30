@@ -42,7 +42,7 @@ export default function Collection() {
     const by: Record<Sort, (a: Game, b: Game) => number> = {
       name: (a, b) => a.name.localeCompare(b.name, 'fr'),
       added: (a, b) => b.addedAt.localeCompare(a.addedAt),
-      rating: (a, b) => (b.myRating ?? b.rating ?? 0) - (a.myRating ?? a.rating ?? 0),
+      rating: (a, b) => (b.myRating ?? 0) - (a.myRating ?? 0),
       duration: (a, b) => a.minDuration - b.minDuration,
       played: (a, b) => (lastPlayed(b.id, plays) ?? '').localeCompare(lastPlayed(a.id, plays) ?? ''),
     };
@@ -155,7 +155,7 @@ export default function Collection() {
       ) : view === 'liste' ? (
         <div className="glass" style={{ padding: 8 }}>
           {slice.map((g) => (
-            <GameRow key={g.id} game={g} right={<span className="faint">{(g.myRating ?? g.rating)?.toFixed(1) ?? ''}</span>} />
+            <GameRow key={g.id} game={g} right={<span className="faint">{g.myRating?.toFixed(1) ?? ''}</span>} />
           ))}
         </div>
       ) : (

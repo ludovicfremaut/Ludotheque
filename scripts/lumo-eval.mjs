@@ -1,36 +1,33 @@
-// Évalue la reconnaissance photo de Lumo sur de vraies boîtes (visuels Philibert), via le Worker déployé.
-// Lancé par .github/workflows/lumo-eval.yml.
-const WORKER = `${process.env.LUMO_URL || 'https://ludotheque-lumo.fremaut.workers.dev'}/identify`;
-const UA = 'Mozilla/5.0 (compatible; LudothequeLumoCI/1.0)';
-const MODELS = (process.env.MODELS || 'default').split(',');
-// Paires piégeuses : jeu de base, édition, extension. Le produit attendu est le 1er résultat Philibert de la requête.
-const GAMES = (process.env.GAMES || ['Colt Express', 'Colt Express Big Box', 'Dixit Odyssey', 'Dixit', '7 Wonders Duel', '7 Wonders', "Azul Pavillon d'été", 'Azul', 'Catane Marins', 'Catane', 'Unlock! Escape Adventures', 'Les Aventuriers du Rail Europe', 'Les Aventuriers du Rail', 'Codenames Duo', 'Codenames', 'Skyjo Action', 'Skyjo', 'Wingspan', 'Ark Nova', 'Splendor Duel'].join('|')).split('|');
+// Évalue la lecture des boîtes par l'IA de la version web, sur des photos libres de Wikipédia, puis la recherche dans le catalogue.
+// Lancé par .github/workflows/lumo-eval.yml. Les photos ne sont ni gardées ni publiées.
+import { createServer } from 'vite';
 
-async function boxImage(name) {
-  const html = await (await fetch(`https://www.philibertnet.com/fr/recherche?search_query=${encodeURIComponent(name)}`, { headers: { 'User-Agent': UA, 'Accept-Language': 'fr-FR' } })).text();
-  const imgs = [...html.matchAll(/(https:\/\/[^"' ]+?(?:large|home|medium)_default[^"' ]+?\.jpg)/g)].map((m) => m[1]);
-  return imgs[0] ? imgs[0].replace(/(home|medium)_default/, 'large_default') : null;
+const URL_ = `${process.env.LUMO_URL || 'https://ludotheque-lumo.fremaut.workers.dev'}/identify`;
+const UA = { 'User-Agent': 'LudothequeEval/1.0' };
+const TITLES = (process.env.GAMES || 'Catan|Carcassonne (board game)|Dixit (card game)|Ticket to Ride (board game)|Dominion (card game)|Pandemic (board game)|Agricola (board game)|Puerto Rico (board game)|Power Grid|7 Wonders (board game)|Blokus|Rummikub|Qwirkle|Codenames (board game)|Azul (board game)|Wingspan (board game)|Splendor (game)|Hanabi (card game)|Small World (board game)|Settlers of Catan').split('|');
+const vite = await createServer({ configFile: false, optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true }, appType: 'custom', logLevel: 'error' });
+const { buildCatalog, matchBox } = await vite.ssrLoadModule('/src/core/index.ts');
+const catalog = buildCatalog((await vite.ssrLoadModule('/src/data/catalog.json')).default);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let sure = 0, choice = 0, none = 0;
+// Une seule demande pour toutes les adresses de photos : Wikipédia limite les appels.
+const api = await fetch(`https://en.wikipedia.org/w/api.php?action=query&redirects=1&titles=${encodeURIComponent(TITLES.join('|'))}&prop=pageimages&piprop=thumbnail&pilimit=50&pithumbsize=960&format=json`, { headers: UA });
+if (!api.ok) throw new Error(`Wikipédia répond ${api.status}`);
+const pages = Object.values((await api.json()).query?.pages ?? {});
+for (const { title, thumbnail } of pages) {
+  const src = thumbnail?.source;
+  if (!src) { console.log(`— ${title} : pas de photo libre`); continue; }
+  await wait(3000);
+  const img = await fetch(src, { headers: UA });
+  if (!img.ok) { console.log(`— ${title} : photo ${img.status}`); continue; }
+  const image = `data:${img.headers.get('content-type')};base64,${Buffer.from(await img.arrayBuffer()).toString('base64')}`;
+  const r = await fetch(URL_, { method: 'POST', headers: { Origin: 'https://ludovicfremaut.github.io', 'Content-Type': 'application/json' }, body: JSON.stringify({ image }) });
+  const { game = {}, error } = await r.json().catch(() => ({}));
+  const read = { text: String(game.text ?? ''), title: String(game.title ?? ''), name: String(game.name ?? ''), expansion: game.isExpansion === true };
+  const box = matchBox(catalog, read);
+  if (box.sure) sure++; else if (box.candidates.length) choice++; else none++;
+  console.log(`${box.sure ? 'SÛR   ' : box.candidates.length ? 'CHOIX ' : 'RIEN  '} ${title} (${src.split('/').pop()}) lu « ${read.title} » / « ${read.name} » → ${box.candidates.slice(0, 4).map((c) => c.name).join(' | ')} ${error ?? ''}`);
 }
-
-const file = (u) => String(u ?? '').split('/').pop().replace(/\?.*/, '');
-let ok = 0, unsure = 0, wrong = 0, total = 0;
-for (const name of GAMES) {
-  const url = await boxImage(name).catch(() => null);
-  if (!url) { console.log(`\n## ${name}: aucune image`); continue; }
-  const res = await fetch(url, { headers: { 'User-Agent': UA } });
-  const image = `data:image/jpeg;base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
-  console.log(`\n## ${name} (${url.split('/').pop()}, ${Math.round(image.length / 1024)} Ko)`);
-  for (const model of MODELS) {
-    const t = Date.now();
-    const r = await fetch(WORKER, { method: 'POST', headers: { Origin: 'https://ludovicfremaut.github.io', 'Content-Type': 'application/json' }, body: JSON.stringify(model === 'default' ? { image } : { image, model }) });
-    const j = await r.json().catch(() => ({}));
-    const g = j.game ?? {};
-    const expected = file(url);
-    const verdict = g.exact ? (file(g.image) === expected ? 'OK     ' : 'FAUX   ') : (g.candidates ?? []).some((c) => file(c.image) === expected) ? 'CHOIX  ' : 'INCONNU';
-    total++; if (verdict.startsWith('OK')) ok++; else if (verdict.startsWith('FAUX')) wrong++; else unsure++;
-    console.log(`  ${verdict} ${((Date.now() - t) / 1000).toFixed(1)}s « ${g.name ?? ''} » ${g.exact ? file(g.image) : `candidats: ${(g.candidates ?? []).map((c) => c.name).join(' | ')}`} ${j.error ?? ''} ${j.detail ?? ''}`);
-  }
-}
-console.log(`\nRésultat : ${ok}/${total} exacts, ${unsure} à choisir par l'utilisateur, ${wrong} FAUX`);
-if (wrong) process.exitCode = 1;
-
+console.log(`\n${sure} sûrs, ${choice} à choisir, ${none} non trouvés. À relire à la main : la photo montre parfois le matériel, pas la boîte.`);
+await vite.close();

@@ -6,8 +6,8 @@ const RATES: Record<string, [number, number]> = {
   '@cf/meta/llama-4-scout-17b-16e-instruct': [24545, 77273],
 };
 
-export const PERSON_LIMIT_MESSAGE = 'Vous avez utilisé toutes vos demandes à Lumo pour aujourd’hui. Il revient demain !';
-export const TOTAL_LIMIT_MESSAGE = 'Lumo a beaucoup travaillé aujourd’hui et se repose. Il revient demain !';
+export const PERSON_LIMIT_MESSAGE = 'Vous avez utilisé toutes vos demandes à Gobelune pour aujourd’hui. Rendez-vous demain !';
+export const TOTAL_LIMIT_MESSAGE = 'Gobelune a beaucoup travaillé aujourd’hui et se repose. Rendez-vous demain !';
 
 export const dayOf = (d: Date) => d.toISOString().slice(0, 10);
 

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { atHome, collectionStats, dailySeed, plural, draw, lastPlayed, seeded, suggest, daysSince } from '../core';
 import { store, useStore } from '../services/store';
-import { Cover, Empty, GameCard, ScoreRing } from '../ui/components';
+import { Cover, Empty, GameCard, ScoreRing, toast } from '../ui/components';
 import { Shelf } from '../ui/paging';
 
 function greeting() {
@@ -35,7 +35,7 @@ export default function Home() {
               <Link to="/ajouter" className="btn primary big">
                 ➕ Ajouter mes jeux
               </Link>
-              <button className="btn big" onClick={() => store.loadDemo()}>
+              <button className="btn big" onClick={() => void store.loadDemo().catch(() => toast('Démo indisponible, réessayez'))}>
                 ✨ Essayer avec une collection de démo
               </button>
             </div>
@@ -44,10 +44,10 @@ export default function Home() {
         </section>
         <div className="grid-2">
           {[
-            ['📷', 'Scan & photo', 'Code-barres EAN ou photo de la boîte, Lumo reconnaît le jeu.'],
+            ['📷', 'Scan & photo', 'Code-barres EAN ou photo de la boîte, l’app retrouve le jeu.'],
             ['🎲', 'Tirage au sort', 'Une machine à sous qui choisit le jeu du soir selon vos critères.'],
             ['✨', 'Ce soir on joue', 'Nombre de joueurs, durée, âge, envie : un score de correspondance pour chaque jeu.'],
-            ['🔮', 'Lumo', 'Votre compagnon de table propose les nouveautés à acheter, avec lien Philibert.'],
+            ['🔮', 'Gobelune', 'Votre compagnon de table conseille un jeu de votre étagère, ou une idée à découvrir.'],
           ].map(([i, t, d]) => (
             <div key={t} className="glass card stack" style={{ gap: 6 }}>
               <span style={{ fontSize: '1.8rem' }}>{i}</span>

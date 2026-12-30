@@ -14,7 +14,7 @@ const LINKS = [
   ['/envies', '💜', 'Liste d’envies', 'Les jeux qui vous font de l’œil'],
   ['/prets', '🤝', 'Prêts', 'Qui a emprunté quoi'],
   ['/stats', '📈', 'Statistiques', 'Parties, champions, répartition'],
-  ['/reglages', '⚙️', 'Réglages', 'Profil, Lumo IA, sauvegarde'],
+  ['/reglages', '⚙️', 'Réglages', 'Profil, IA, sauvegarde'],
 ];
 
 export default function More() {
@@ -58,9 +58,9 @@ export function Wishlist() {
         </>
       ) : (
         <Empty icon="💜" title="Aucune envie pour l’instant">
-          <p className="faint">Ajoutez un jeu avec le statut « Liste d’envies », ou piochez dans les nouveautés de Lumo.</p>
-          <Link to="/lumo" className="btn">
-            Voir les nouveautés
+          <p className="faint">Ajoutez un jeu avec le statut « Liste d’envies », ou piochez dans les idées de Gobelune.</p>
+          <Link to="/compagnon" className="btn">
+            Voir les idées
           </Link>
         </Empty>
       )}
@@ -307,7 +307,7 @@ export function Settings() {
       <section className="glass card stack">
         <h3>Zone sensible</h3>
         <div className="row">
-          <button className="btn" onClick={async () => (await ask('Charger la collection de démo ? Vos jeux actuels seront remplacés.')) && store.loadDemo()}>
+          <button className="btn" onClick={async () => (await ask('Charger la collection de démo ? Vos jeux actuels seront remplacés.')) && void store.loadDemo().catch(() => toast('Démo indisponible, réessayez'))}>
             ✨ Charger la démo
           </button>
           <button className="btn danger" onClick={async () => { if (await ask('Tout effacer ? Cette action est irréversible.')) { store.replaceAll({}); toast('Ludothèque vidée'); } }}>
@@ -318,6 +318,9 @@ export function Settings() {
       <section className="glass card stack">
         <h3>À propos</h3>
         <p className="faint">Ludothèque {__APP_VERSION__}, par letempsdunsite.</p>
+        <p className="faint">
+          Catalogue des jeux : données de <a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer">Wikidata</a>, domaine public (<a href="https://creativecommons.org/publicdomain/zero/1.0/deed.fr" target="_blank" rel="noopener noreferrer">CC0</a>). Codes-barres : contient des données d’<a href="https://world.openproductsfacts.org" target="_blank" rel="noopener noreferrer">Open Products Facts</a>, sous licence <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. Vignettes dessinées pour l’app.
+        </p>
         <div className="row">
           <a className="btn" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
             🔒 Confidentialité

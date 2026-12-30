@@ -1,5 +1,5 @@
 /**
- * Compteurs de Lumo : partage équitable de l'IA et plafond de dépense à zéro euro.
+ * Compteurs de l'IA : partage équitable de l'IA et plafond de dépense à zéro euro.
  *
  * L'offre gratuite de Workers AI donne 10 000 « neurones » par jour pour TOUS les utilisateurs réunis.
  * On s'arrête un peu avant (rien n'est donc jamais facturé, même si le compte passe un jour sur une offre
@@ -15,6 +15,7 @@ export type Take = { ok: true; day: string; who: string } | { ok: false; error: 
 const REPORT_DAYS = 180;
 const MAX_REPORTS = 2000;
 
+/** Ce nom désigne les compteurs déjà enregistrés chez Cloudflare : le changer les perdrait. */
 export class LumoCounter extends DurableObject {
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env as never);

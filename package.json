@@ -1,15 +1,17 @@
 {
   "name": "ludotheque",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.2.0",
   "type": "module",
-  "description": "Ludothèque — collection de jeux de société, tirage aléatoire, suggestions et compagnon IA Lumo.",
+  "description": "Ludothèque — collection de jeux de société, tirage aléatoire, suggestions et compagnon de table Gobelune.",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
+    "check:web": "node scripts/web-check.mjs",
+    "catalogue": "node scripts/catalogue.ts",
     "cap:sync": "npm run build && npx cap sync"
   },
   "license": "MIT",

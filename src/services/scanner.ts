@@ -73,19 +73,3 @@ export async function scanImage(dataUrl: string): Promise<string | null> {
     return null;
   }
 }
-
-/** Recherche d'un EAN inconnu dans une base publique (best effort, sans clé). */
-export async function lookupEan(ean: string): Promise<{ title: string; brand?: string; image?: string } | null> {
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 6000);
-    const res = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${encodeURIComponent(ean)}`, { signal: ctrl.signal });
-    clearTimeout(t);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const item = data?.items?.[0];
-    return item ? { title: item.title, brand: item.brand, image: item.images?.[0] } : null;
-  } catch {
-    return null;
-  }
-}

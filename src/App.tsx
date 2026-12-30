@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
-import { NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { Asker, Orbs, Toaster } from './ui/components';
 import { useStore } from './services/store';
 import Home from './pages/Home';
@@ -8,7 +8,7 @@ import GameDetail from './pages/GameDetail';
 import AddGame from './pages/AddGame';
 import Draw from './pages/Draw';
 import Suggest from './pages/Suggest';
-import Lumo from './pages/Lumo';
+import Companion from './pages/Companion';
 import More, { Loans, Settings, Stats, Wishlist } from './pages/More';
 
 const NAV = [
@@ -16,7 +16,7 @@ const NAV = [
   { to: '/collection', label: 'Collection', ico: '📚' },
   { to: '/tirage', label: 'Tirage au sort', ico: '🎲' },
   { to: '/ce-soir', label: 'Ce soir on joue', ico: '✨' },
-  { to: '/lumo', label: 'Lumo & nouveautés', ico: '🔮' },
+  { to: '/compagnon', label: 'Gobelune & idées', ico: '🔮' },
   { to: '/ajouter', label: 'Ajouter un jeu', ico: '➕' },
   { to: '/envies', label: 'Liste d’envies', ico: '💜' },
   { to: '/prets', label: 'Prêts', ico: '🤝' },
@@ -28,7 +28,7 @@ const TABS = [
   { to: '/', label: 'Accueil', ico: '🌙', end: true },
   { to: '/collection', label: 'Jeux', ico: '📚' },
   { to: '/tirage', label: 'Tirage', ico: '🎲', dice: true },
-  { to: '/lumo', label: 'Lumo', ico: '🔮' },
+  { to: '/compagnon', label: 'Gobelune', ico: '🔮' },
   { to: '/plus', label: 'Plus', ico: '☰' },
 ];
 
@@ -101,7 +101,8 @@ export default function App() {
             <Route path="/ajouter" element={<AddGame />} />
             <Route path="/tirage" element={<Draw />} />
             <Route path="/ce-soir" element={<Suggest />} />
-            <Route path="/lumo" element={<Lumo />} />
+            <Route path="/compagnon" element={<Companion />} />
+            <Route path="/lumo" element={<Navigate to="/compagnon" replace />} />
             <Route path="/plus" element={<More />} />
             <Route path="/envies" element={<Wishlist />} />
             <Route path="/prets" element={<Loans />} />

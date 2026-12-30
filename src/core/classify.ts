@@ -49,14 +49,14 @@ const norm = (s: string) =>
 
 const RULES: [Family, RegExp][] = [
   ['cooperatif', /coop|collabor|ensemble/],
-  ['ambiance', /ambiance|party|apero|mots|mime|quiz|musique|rapidite|equipes|vote|association|bluff/],
-  ['strategie', /strateg|expert|gestion|moteur|economie|civilisation|placement d.ouvriers|deckbuilding|developpement/],
-  ['familial', /famil/],
+  ['ambiance', /ambiance|party|apero|\bmots|mime|quiz|musique|rapidite|equipes|vote|association|bluff|devinette|adresse/],
+  ['strategie', /strateg|expert|gestion|encheres|negociation|moteur|economie|civilisation|placement d.ouvriers|deckbuilding|developpement/],
+  ['familial', /famil|parcours|course|hasard/],
   ['enfants', /enfant|kids|junior/],
   ['enquete', /enquete|deduction|escape|myster|energ|role.? cache/],
-  ['cartes', /carte|plis|gestion de main/],
-  ['puzzle', /puzzle|tuile|pattern|abstrait|polyomino/],
-  ['conflit', /conflit|combat|guerre|affrontement|controle de zone|territoire|militaire/],
+  ['cartes', /carte|plis|gestion de main|tarot|patience|defausse/],
+  ['puzzle', /puzzle|tuile|pattern|abstrait|polyomino|casse-tete|mancala/],
+  ['conflit', /conflit|combat|guerre|figurine|affrontement|controle de zone|territoire|militaire/],
 ];
 
 export function durationClass(game: Pick<Game, 'minDuration' | 'maxDuration'>): DurationClass {
@@ -84,7 +84,7 @@ export function classify(game: Game): Classification {
     const source = family === 'cooperatif' || family === 'enquete' ? text : tagText;
     if (re.test(source)) families.add(family);
   }
-  if (game.maxPlayers === 2) families.add('duel');
+  if (game.maxPlayers === 2 || /\bduel\b/.test(tagText)) families.add('duel');
   if (game.minPlayers === 1) families.add('solo');
   if ((game.age ?? 10) <= 6) families.add('enfants');
   const weight = weightClass(game);
@@ -95,6 +95,21 @@ export function classify(game: Game): Classification {
 
   const profile = game.maxPlayers <= 1 ? 'solo' : game.maxPlayers === 2 ? 'duo' : game.maxPlayers <= 5 ? 'petit-groupe' : 'grand-groupe';
   return { duration: durationClass(game), weight, families: [...families], profile };
+}
+
+export type VignetteKind = Family | 'des';
+/** Du type le plus parlant au plus général. */
+const VIGNETTES: Family[] = ['enquete', 'cooperatif', 'enfants', 'conflit', 'puzzle', 'cartes', 'ambiance', 'strategie', 'familial'];
+
+/** Dessin d'un jeu sans photo, d'après ses catégories. Marche aussi pour un jeu du catalogue aux données incomplètes. */
+export function vignetteOf(game: Partial<Game>): VignetteKind {
+  const text = norm([...(game.categories ?? []), ...(game.mechanics ?? [])].join(' | '));
+  if (/\bdes\b/.test(text)) return 'des';
+  const kind = VIGNETTES.find((f) => RULES.some(([family, re]) => family === f && re.test(text)));
+  if (kind) return kind;
+  if (game.maxPlayers === 2) return 'duel';
+  if (game.maxPlayers === 1) return 'solo';
+  return (game.age ?? 10) >= 14 ? 'strategie' : 'familial';
 }
 
 /** Regroupe la collection en « étagères » automatiques. */

@@ -31,7 +31,7 @@ export function weightFor(game: Game, mode: DrawMode, plays: Play[], now = Date.
     const d = daysSince(lastPlayed(game.id, plays), now);
     return d === Infinity ? 6 : 1 + Math.min(d, 365) / 30;
   }
-  const r = game.myRating ?? game.rating ?? 6.5;
+  const r = game.myRating ?? 6.5;
   return Math.max(0.2, (r - 5) ** 2) * (game.favorite ? 2 : 1);
 }
 

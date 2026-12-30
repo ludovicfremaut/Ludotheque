@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VITE_LUMO_ENDPOINT: https://ludotheque-lumo.fremaut.workers.dev
+  VITE_SERVICE_URL: https://ludotheque-lumo.fremaut.workers.dev
   BUILD_NUMBER: ${{ github.run_number }}
 
 jobs:

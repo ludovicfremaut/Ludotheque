@@ -1,13 +1,14 @@
+import { DEMO, DEMO_WISHES } from './demo';
 import { useSyncExternalStore } from 'react';
-import catalogJson from '../data/catalog.json';
-import { fromCatalog, uid } from '../core';
-import type { CatalogGame, Game, Loan, Play } from '../core';
+import { matchCatalogByName, sheetOf, uid } from '../core';
+import type { Game, Loan, Play } from '../core';
+import { loadCatalog } from './catalog';
 import { appStorage, type StorageAdapter } from './storage';
 
 export interface Settings {
   playerName: string;
   friends: string[];
-  /** Version web : accord pour envoyer des données à Lumo IA (absent : pas encore demandé). */
+  /** Version web : accord pour envoyer des données à l'IA (absent : pas encore demandé). */
   aiConsent?: boolean;
   onboarded: boolean;
 }
@@ -22,8 +23,6 @@ export interface State {
 
 const KEY = 'ludotheque:v2';
 const defaultSettings: Settings = { playerName: '', friends: [], onboarded: false };
-
-export const catalog = catalogJson as CatalogGame[];
 
 class Store {
   private state: State = { games: [], plays: [], loans: [], settings: defaultSettings, ready: false };
@@ -114,10 +113,11 @@ class Store {
     this.set({ games: data.games ?? [], plays: data.plays ?? [], loans: data.loans ?? [], settings: { ...defaultSettings, ...data.settings, onboarded: true } });
   }
 
-  loadDemo() {
-    const pick = ['azul', 'splendor', 'wingspan', 'pandemic', 'the-crew', 'just-one', 'dixit', 'skyjo', '7-wonders-duel', 'cascadia', 'dune-imperium', 'king-of-tokyo', 'sky-team', 'heat-pedal-to-the-metal', 'codenames', 'carcassonne', 'jaipur', 'brass-birmingham', 'time-s-up', 'akropolis'];
-    const games = catalog.filter((c) => pick.includes(c.id)).map((c, i) => ({ ...fromCatalog(c), favorite: i % 6 === 0 }));
-    const wish = catalog.filter((c) => ['ark-nova', 'harmonies', 'seti'].includes(c.id)).map((c) => fromCatalog(c, 'wishlist'));
+  async loadDemo() {
+    const catalog = await loadCatalog();
+    const sheet = (name: string, extra: Partial<Game>) => ({ mechanics: [], addedAt: new Date().toISOString(), ...sheetOf(matchCatalogByName(catalog, name)!), ...extra }) as Game;
+    const games = DEMO.map((n, i) => sheet(n, { status: 'owned', favorite: i % 6 === 0 }));
+    const wish = DEMO_WISHES.map((n) => sheet(n, { status: 'wishlist' }));
     const people = ['Ludo', 'Camille', 'Max', 'Léa', 'Tom'];
     const plays: Play[] = [];
     const now = Date.now();
