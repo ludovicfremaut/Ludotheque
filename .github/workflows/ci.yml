@@ -1,3 +1,5 @@
+# Vérification de chaque pull request (secrets, tests, types, fabrication), puis mise en ligne de la version web depuis dev.
+# Le job s'appelle « verifier », comme dans tous les projets du socle : ne le renomme pas.
 name: CI & déploiement
 
 on:
@@ -8,24 +10,38 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build:
+  verifier:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # tout l'historique : un secret retiré dans un commit suivant reste lisible
+      - name: Aucun secret (gitleaks)
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/gitleaks.tgz" "https://github.com/gitleaks/gitleaks/releases/download/v$GITLEAKS_VERSION/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $RUNNER_TEMP/gitleaks.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git . --redact --no-banner
+          "$RUNNER_TEMP/gitleaks" dir . --redact --no-banner # les fichiers tels quels : un commit de fusion échappe à la lecture de l'historique
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Types du service (worker)
+        working-directory: worker
+        run: npm ci && npx tsc --noEmit
       - run: npm run build
         env:
           VITE_LUMO_ENDPOINT: https://ludotheque-lumo.fremaut.workers.dev
@@ -36,8 +52,11 @@ jobs:
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/dev'
-    needs: build
+    needs: verifier
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     # Ne bloque pas la CI tant que GitHub Pages n'est pas activé
     # (Settings → Pages → Source : GitHub Actions).
     continue-on-error: true
