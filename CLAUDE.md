@@ -8,12 +8,12 @@ Règles communes : dépôt privé `ludovicfremaut/direction` (`regles/`, `agents
 
 **Dépôt public.** Rien de privé ici : ni stratégie, ni montant envisagé, ni nom de personne. Cela va dans `direction`.
 
-**Branches.** On part de `dev`, la PR vise `dev`. Une fusion sur `dev` met la version web en ligne et déploie le service (`worker/`). Jamais de push direct.
+**Branches.** On part de `dev`, la PR vise `dev`. Une fusion sur `dev` met la version web en ligne, et déploie le service si `worker/` a changé. Jamais de push direct.
 
 **À ne pas casser.**
 - La collection de l'utilisateur, enregistrée sur son appareil : toute mise à jour doit la rouvrir intacte.
 - Les apps des stores n'utilisent jamais l'IA payée ou plafonnée de l'éditeur.
-- Aucune donnée d'un tiers sans licence qui le permet.
+- Aucune donnée d'un tiers sans licence qui le permet (retrait en cours, voir `REPRISE.md`).
 - Pas de défilement latéral : `src/ui/paging.tsx` pour toute longue liste.
 - Un jeu de base, une édition et une extension sont trois produits différents : dans le doute, on fait choisir.
 
