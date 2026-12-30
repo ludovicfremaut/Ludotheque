@@ -26,7 +26,7 @@ Pages officielles relues les 29 et 30/12/2026. Règles d'Apple dans leur version
 | Système visé | [SDK iOS 26 depuis le 28/04/2026, iOS 27 en avril 2027](https://developer.apple.com/app-store/submitting/) | [Android 16, API 36](https://support.google.com/googleplay/android-developer/answer/11926878) | OK | Mac de GitHub sous macOS 26, iOS 16 au minimum. Android API 37 (`android/variables.gradle`) |
 | Mémoire en pages de 16 Ko | | exigée | OK | Contrôle à chaque fabrication (`apps.yml`) |
 | Questionnaire d'âge | [à remplir](https://developer.apple.com/app-store/submitting/) | classification du contenu | Éditeur | Réponses dans [fiche.md](fiche.md) |
-| 12 testeurs pendant 14 jours d'affilée | | [compte personnel créé après le 13/11/2023](https://support.google.com/googleplay/android-developer/answer/14151465) | Éditeur | Évité par un compte d'organisation : étape 1 de [PUBLIER.md](PUBLIER.md) |
+| 12 testeurs pendant 14 jours d'affilée | | [compte personnel créé après le 13/11/2023](https://support.google.com/googleplay/android-developer/answer/14151465) | Éditeur | Ne vise que les comptes personnels. Passage en organisation à confirmer par Google : étape 1 de [PUBLIER.md](PUBLIER.md) |
 | Vendeur professionnel en Europe | [déclaration](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/) | [avant le 01/02/2027](https://support.google.com/googleplay/android-developer/answer/17594752) | Éditeur | Adresse, téléphone et mail affichés sur la fiche |
 
 **Limites de ce contrôle.** Les apps sont essayées dans un émulateur et un simulateur, pas encore sur un vrai téléphone : c'est l'étape 5 de [PUBLIER.md](PUBLIER.md). Apple demande un essai sur appareil (2.1).

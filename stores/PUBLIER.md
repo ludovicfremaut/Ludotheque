@@ -2,33 +2,38 @@
 
 L'app, les fiches, les captures et la fabrication automatique sont prêtes. Voici tes gestes, dans l'ordre. Les libellés de Google sont ceux de son aide en français. L'aide d'Apple n'existe plus qu'en anglais : ses libellés sont donnés en anglais, ton écran peut les traduire.
 
-Il faut un compte développeur chez Apple et chez Google. **Commence par l'étape 1** : c'est le délai le plus long. Les étapes 2 à 5 et tout le côté iPhone avancent pendant ce temps.
+Il faut un compte développeur chez Apple et chez Google. **Commence par l'étape 1** : c'est le délai le plus long. Les étapes 2 à 6 et tout le côté iPhone avancent pendant ce temps.
 
 ## 1. Passer le compte Google en « organisation »
 
-Google impose 12 testeurs pendant 14 jours aux [comptes personnels créés après le 13 novembre 2023](https://support.google.com/googleplay/android-developer/answer/14151465). Un compte d'organisation n'est pas dans cette règle.
+Google impose 12 testeurs pendant 14 jours aux [comptes personnels créés après le 13 novembre 2023](https://support.google.com/googleplay/android-developer/answer/14151465). La règle ne vise que les comptes personnels.
 
-**Ne crée pas de second compte tout de suite.** L'aide de Google dit qu'un compte personnel [se transforme en compte d'organisation](https://support.google.com/googleplay/android-developer/answer/16260648). Le retour en arrière n'est pas possible.
+**Ne crée pas de second compte tout de suite.** L'aide de Google dit qu'un compte personnel [se transforme en compte d'organisation](https://support.google.com/googleplay/android-developer/answer/16260648). Le retour en arrière n'est pas possible. Si tu n'as aucun compte Google Play, crée directement un compte d'organisation.
 
-**D'abord, le numéro D-U-N-S.** C'est l'identifiant d'entreprise que Google exige. Il est gratuit et peut prendre [jusqu'à 30 jours](https://support.google.com/googleplay/android-developer/answer/13628312).
+**Dès maintenant, deux questions à l'assistance Google Play**, depuis l'aide de la Play Console. Google ne répond à aucune des deux dans son aide :
 
-1. Cherche s'il existe déjà : en France, il est [créé à partir du SIRET](https://www.altares.com/?p=119568). Regarde ta fiche sur [verif.com](https://www.verif.com).
+- Une entreprise individuelle est-elle acceptée comme organisation ?
+- Un compte personnel transformé en organisation échappe-t-il aux 12 testeurs ?
+
+Ne change pas le type de compte avant d'avoir les réponses. Si c'est non, garde le compte personnel : l'étape 7 dit comment faire avec des testeurs.
+
+**En même temps, le numéro D-U-N-S.** C'est l'identifiant d'entreprise que Google exige. Il est gratuit et peut prendre [jusqu'à 30 jours](https://support.google.com/googleplay/android-developer/answer/13628312).
+
+1. Cherche s'il existe déjà : en France, il est [créé à partir du SIRET](https://www.altares.com/?p=119568). Regarde ta fiche sur [verif.com](https://www.verif.com). S'il y en a plusieurs, prends celui du siège.
 2. Sinon, demande-le à [Dun & Bradstreet](https://www.dnb.com). Refuse toute offre payante.
 3. Note le nom et l'adresse de cette fiche, à la lettre près. Google demande exactement les mêmes.
 
 **Ensuite, dans la [Play Console](https://play.google.com/console).** Le compte personnel doit être entièrement validé, sans avertissement sur la page d'accueil.
 
 1. *Gérer le compte*, *Détails du compte*, *À propos de vous* : saisis le site de l'entreprise, enregistre, puis *Envoyer une demande de validation*.
-2. Une fois le site validé : *Modifier le type de compte*, puis *Créer un profil de paiement*, avec le numéro D-U-N-S.
-3. Type *Entreprise*, taille *1-10*, téléphone de l'entreprise. Valide les mails et téléphones demandés.
+2. Une fois le site validé : *Modifier le type de compte*, puis *Créer*, *Créer un profil de paiement*, avec le numéro D-U-N-S.
+3. Type *Entreprise*, taille *1-10*, téléphone de l'entreprise. Valide les mails et téléphones demandés, et ton identité si *Détails du compte* le demande.
 4. *Associer votre profil de paiement à votre compte de développeur*, *Confirmer*, *Enregistrer*.
 5. Attends 72 heures avant d'envoyer l'app.
 
-Seront publics : le nom légal, l'adresse, le numéro D-U-N-S, le mail et le téléphone du développeur.
+Seront publics : le nom légal, l'adresse légale, le mail et le téléphone du développeur. La version anglaise de l'aide ajoute le numéro D-U-N-S. **Si l'entreprise est à ton domicile, c'est cette adresse qui s'affiche.**
 
-**Deux points que Google n'écrit pas.** Si une entreprise individuelle est acceptée comme organisation, et si un compte transformé échappe bien aux 12 testeurs. Pose les deux questions à l'assistance Google Play, depuis l'aide de la Play Console, avant de changer le type de compte.
-
-**Apple : rien à changer.** Une entreprise individuelle [reste en compte individuel](https://developer.apple.com/help/account/membership/program-enrollment), sans D-U-N-S ni testeurs imposés. Le vendeur affiché est ton nom légal.
+**Apple : rien à changer.** Une entreprise individuelle [reste en compte individuel](https://developer.apple.com/help/account/membership/program-enrollment), sans D-U-N-S. Le vendeur affiché est ton prénom et ton nom, pas le nom commercial.
 
 ## 2. Vérifier le nom (5 minutes)
 
@@ -87,7 +92,8 @@ Tout est à recopier depuis [fiche.md](fiche.md) : textes, âge, confidentialit�
 ## 7. Envoyer
 
 - **Apple** : choisis la version de TestFlight dans *Build*, puis *Add for Review* et *Submit for Review*.
-- **Google** : *Tester et publier*, *Production*. Si la Play Console demande encore des testeurs, le compte n'est pas passé en organisation : reviens à l'étape 1.
+- **Google, compte d'organisation** : *Tester et publier*, *Production*.
+- **Google, si des testeurs sont encore demandés** : *Tests fermés*, avec 12 testeurs inscrits pendant 14 jours d'affilée. Ensuite, *Tableau de bord*, *Demander à publier en production*.
 
 ---
 
