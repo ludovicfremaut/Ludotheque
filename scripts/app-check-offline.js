@@ -91,7 +91,7 @@ for (const [name, answer] of Object.entries(outages)) {
   await new Promise((r) => setTimeout(r, 400));
   go('ajouter');
   (await until('le choix « Code-barres »', () => button(/Code-barres/))).click();
-  const code = await until('le champ du code', () => document.querySelector('input[inputmode="numeric"]'));
+  const code = await until('le champ du code', () => document.querySelector('input[inputmode="numeric"][placeholder]'));
   type(code, '2000000000008');
   await new Promise((r) => setTimeout(r, 200));
   code.form.requestSubmit();

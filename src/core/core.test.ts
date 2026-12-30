@@ -120,6 +120,9 @@ describe('photo d’une boîte', () => {
       expect(read(title, `${title} ${small}`).sure, small).toBe(false);
     expect(matchBox(catalog, { title: 'Wingspan', name: 'Wingspan', text: 'Wingspan', expansion: true }).sure).toBe(false);
   });
+  it('ne croit pas un nom deviné sans titre lu', () => {
+    expect(matchBox(catalog, { text: '', title: '', name: 'Scythe' }).sure).toBe(false);
+  });
   it('fait choisir entre deux jeux du même nom', () => {
     const r = read('Dune');
     expect(r.sure).toBe(false);

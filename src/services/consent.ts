@@ -16,7 +16,7 @@ export async function requireAiConsent() {
   if (known) return;
   if (known === undefined) {
     asking ??= ask(
-      'Pour vous répondre ou reconnaître une boîte, Gobelune envoie à son service d’intelligence artificielle vos messages, la liste de vos jeux (noms, notes, catégories) la photo que vous choisissez, ou le nom d’un jeu à compléter.\n\nCe service est géré par letempsdunsite et fonctionne chez Cloudflare, avec des modèles de Google et de Meta. letempsdunsite ne garde ni vos messages ni vos photos.\n\nSans votre accord, l’app fonctionne normalement et Gobelune répond sans IA.',
+      'Pour vous répondre ou reconnaître une boîte, Gobelune envoie à son service d’intelligence artificielle vos messages, la liste de vos jeux (noms, notes, catégories), la photo que vous choisissez, ou le nom d’un jeu à compléter.\n\nCe service est géré par letempsdunsite et fonctionne chez Cloudflare, avec des modèles de Google et de Meta. letempsdunsite ne garde ni vos messages ni vos photos.\n\nSans votre accord, l’app fonctionne normalement et Gobelune répond sans IA.',
       { title: 'Activer l’IA de Gobelune ?', ok: 'J’accepte', cancel: 'Non merci', privacy: true },
     ).finally(() => (asking = null));
     const ok = await asking;

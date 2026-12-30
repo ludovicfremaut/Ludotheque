@@ -131,8 +131,9 @@ export async function identify(image: string): Promise<IdentifiedBox> {
   let box = { title: text(read.title), name: text(read.name), text: text(read.text) };
   // Lecture du titre par le téléphone, puis recherche dans le catalogue de l'app : rien n'est envoyé.
   if (!box.title && !box.name && isNative) box = boxTitle((await PhoneAi.readText({ image: image.replace(/^data:[^,]+,/, '') })).lines);
-  if (!box.title && !box.name) return { title: '', candidates: [], sure: false };
-  const title = box.title || box.name;
+  // Aucun titre lu : un nom donné par l'IA est alors une devinette (essai du 30/12/2026 : « Small World » annoncé « Scythe »).
+  if (!box.title) return { title: '', candidates: [], sure: false };
+  const { title } = box;
   // L'IA peut s'écarter du format demandé : mergeFound ne garde que des champs connus et bien formés.
   const guess = (read.confidence ?? 0) >= 0.5 ? mergeFound({ name: title }, read as Record<string, unknown>) : undefined;
   return { title, ...matchBox(await loadCatalog(), { ...box, expansion: read.isExpansion === true }), guess };

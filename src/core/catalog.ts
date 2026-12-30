@@ -116,7 +116,7 @@ export function matchBox(catalog: Catalog, read: { text: string; title: string; 
   const best = longest.get(found[0]) ?? [];
   const other = found.slice(1).some((g) => longest.get(g)!.some((x) => !best.includes(x)));
   const edition = [...seen].some((x) => EDITION.has(x) && !best.includes(x));
-  const sure = !!found[0] && wanted.length > 0 && wanted.every((g) => g === found[0]) && !other && !edition && !read.expansion;
+  const sure = !!found[0] && !!read.title && wanted.every((g) => g === found[0]) && !other && !edition && !read.expansion;
   // Rien de complet : le titre lu, cherché comme si on l'avait tapé.
   const near = [read.title, read.name].filter(Boolean).flatMap((t) => searchCatalog(catalog, t, 4));
   return { candidates: [...new Set([...found, ...near])].slice(0, limit), sure };
