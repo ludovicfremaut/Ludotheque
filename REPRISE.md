@@ -6,7 +6,7 @@
 
 **En cours.** Rien.
 
-**Attend l'éditeur.** Les gestes de `stores/PUBLIER.md` : nom à vérifier, statut de vendeur, clés, essai sur un vrai téléphone, envoi.
+**Attend l'éditeur.** Les gestes de `stores/PUBLIER.md` : compte Google en organisation (numéro D-U-N-S, le délai le plus long), nom à vérifier, statut de vendeur, clés, essai sur un vrai téléphone, envoi.
 
 **Point faible connu.** Un code-barres sur cinq seulement est reconnu (`decisions/0002-catalogue-libre.md`).
 

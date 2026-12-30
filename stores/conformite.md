@@ -8,7 +8,7 @@ Pages officielles relues les 29 et 30/12/2026. Règles d'Apple dans leur version
 |---|---|---|---|---|
 | App finie, sans texte provisoire ni accès manquant | [2.1](https://developer.apple.com/app-store/review/guidelines/#app-completeness) | [fiche exacte](https://support.google.com/googleplay/android-developer/answer/9898842) | OK | Aucun compte. Démonstration en un geste. `scripts/app-check.js` parcourt les écrans principaux des deux apps, `npm run check:web` les ouvre tous |
 | Nom de 30 caractères au plus, sans marque ni prix | 2.3.7 | [métadonnées](https://support.google.com/googleplay/android-developer/answer/9898842) | OK | « Ludothèque Gobelune », 19 caractères ([décision 0003](../decisions/0003-nom-du-compagnon.md)) |
-| Le nom n'est pas une marque déposée | 5.2.1 | propriété intellectuelle | Éditeur | Registres illisibles depuis nos outils, étape 1 |
+| Le nom n'est pas une marque déposée | 5.2.1 | propriété intellectuelle | Éditeur | Registres illisibles depuis nos outils, étape 2 |
 | Plus qu'un site emballé | 4.2 | [spam](https://support.google.com/googleplay/android-developer/answer/9899034) | OK | Marche sans réseau, lit les boîtes et utilise l'IA sur le téléphone. `scripts/app-check-offline.js` en mode avion |
 | Différente de ce qui existe | 4.3 (b) | contenu répétitif | OK | Tirage en plusieurs modes, tournoi, compagnon sans abonnement (`PRODUIT.md`) |
 | Pas un simple relais d'affiliation | 4.2.2 | [spam](https://support.google.com/googleplay/android-developer/answer/9899034) | OK | Liens d'achat simples, non rémunérés |
@@ -26,7 +26,7 @@ Pages officielles relues les 29 et 30/12/2026. Règles d'Apple dans leur version
 | Système visé | [SDK iOS 26 depuis le 28/04/2026, iOS 27 en avril 2027](https://developer.apple.com/app-store/submitting/) | [Android 16, API 36](https://support.google.com/googleplay/android-developer/answer/11926878) | OK | Mac de GitHub sous macOS 26, iOS 16 au minimum. Android API 37 (`android/variables.gradle`) |
 | Mémoire en pages de 16 Ko | | exigée | OK | Contrôle à chaque fabrication (`apps.yml`) |
 | Questionnaire d'âge | [à remplir](https://developer.apple.com/app-store/submitting/) | classification du contenu | Éditeur | Réponses dans [fiche.md](fiche.md) |
-| 12 testeurs pendant 14 jours d'affilée | | [compte personnel créé après le 13/11/2023](https://support.google.com/googleplay/android-developer/answer/14151465) | Éditeur | Dépend du compte |
+| 12 testeurs pendant 14 jours d'affilée | | [compte personnel créé après le 13/11/2023](https://support.google.com/googleplay/android-developer/answer/14151465) | Éditeur | Ne vise que les comptes personnels. Passage en organisation à confirmer par Google : étape 1 de [PUBLIER.md](PUBLIER.md) |
 | Vendeur professionnel en Europe | [déclaration](https://developer.apple.com/help/app-store-connect/manage-compliance-information/manage-european-union-digital-services-act-trader-requirements/) | [avant le 01/02/2027](https://support.google.com/googleplay/android-developer/answer/17594752) | Éditeur | Adresse, téléphone et mail affichés sur la fiche |
 
-**Limites de ce contrôle.** Les apps sont essayées dans un émulateur et un simulateur, pas encore sur un vrai téléphone : c'est l'étape 4 de [PUBLIER.md](PUBLIER.md). Apple demande un essai sur appareil (2.1).
+**Limites de ce contrôle.** Les apps sont essayées dans un émulateur et un simulateur, pas encore sur un vrai téléphone : c'est l'étape 5 de [PUBLIER.md](PUBLIER.md). Apple demande un essai sur appareil (2.1).
