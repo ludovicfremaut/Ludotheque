@@ -1921,19 +1921,12 @@ summary {
   }
 }
 
-/* Ajouter : on cherche, la place attend à côté ; au téléphone elle vient juste après. */
+/* Ajouter : on cherche, la place attend à côté ; plus étroit, elle vient juste après. */
 .add {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-items: start;
-}
-.add.filling .place {
-  order: 1;
-}
-@media (max-width: 767px) {
-  .add:not(.filling) .absent {
-    order: 1;
-  }
 }
 @media (min-width: 1100px) {
   .add {

@@ -10,16 +10,15 @@ node node_modules/vite/bin/vite.js preview --port "$port" --strictPort >/dev/nul
 trap 'kill $serveur; rm -f "ecrans/etat.json"' EXIT
 timeout 60 sh -c "until curl -sf $u/ >/dev/null; do sleep 1; done" || exit 1
 node scripts/collection-essai.mjs "$u/" ecrans/etat.json || exit 1
+rate=0
+# L'un après l'autre : chacun ouvre déjà une douzaine de pages à la fois. Trois ensemble, sur la machine de la CI, et un
+# appui sur « Plus » dépasse les deux secondes accordées : le contrôle accusait le menu à tort.
 controle() { # nom, puis les options d'ecrans.mts
   local nom=$1; shift
-  node scripts/ecrans.mts --sortie "ecrans/$nom" "$@" >"ecrans/$nom.txt" 2>&1
+  echo "== $nom"
+  node scripts/ecrans.mts --sortie "ecrans/$nom" "$@" 2>&1 || rate=1
 }
-controle vide --suivre "$u/" & vide=$!
-controle pleine --suivre --session ecrans/etat.json "$u/" & pleine=$!
-controle recherche --session ecrans/etat.json "$u/#/collection?recherche=introuvable" "$u/#/tirage?avec=tournoi" "$u/#/tirage?avec=premier" "$u/confidentialite.html" "$u/assistance.html" & recherche=$!
-rate=0
-for nom in vide pleine recherche; do
-  wait "${!nom}" || rate=1
-  echo "== $nom"; cat "ecrans/$nom.txt"
-done
+controle vide --suivre "$u/"
+controle pleine --suivre --session ecrans/etat.json "$u/"
+controle recherche --session ecrans/etat.json "$u/#/collection?recherche=introuvable" "$u/#/tirage?avec=tournoi" "$u/#/tirage?avec=premier" "$u/confidentialite.html" "$u/assistance.html"
 exit $rate

@@ -202,7 +202,7 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
   };
 
   return (
-    <div className={draft ? 'add filling' : 'add'}>
+    <div className="add">
       <section className="sheet find">
         {notice?.unknownEan && (
           <p>
@@ -227,29 +227,7 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
         <p className="faint">Tapez un nom, en français ou en anglais. La recherche marche aussi sans réseau.</p>
         <CatalogSearch onPick={(c) => onPick(c, kept)} />
       </section>
-      <section className="sheet absent">
-        <h2>Jeu absent du catalogue ?</h2>
-        <form
-          className="row"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void fill();
-          }}
-        >
-          <input className="input grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom du jeu, ex. Room 25" aria-label="Nom du jeu à pré-remplir" style={{ width: 'auto' }} />
-          <button className="btn" type="submit" disabled={busy || !name.trim()}>
-            {busy ? 'Gobelune cherche…' : smart ? 'Pré-remplir' : 'Créer la fiche'}
-          </button>
-        </form>
-        <p className="faint">{smart ? 'Gobelune remplit joueurs, durée, âge, complexité et catégories : vérifiez avant d’enregistrer.' : 'Le nom est repris dans la fiche, à compléter à la main.'}</p>
-      </section>
-      {draft ? (
-      <section className="sheet place" ref={form} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
-        <h2 tabIndex={-1}>{draft?.name ? `Compléter «\u00a0${draft.name}\u00a0»` : 'Remplir la fiche à la main'}</h2>
-        {!!notice?.check?.length && <p className="notice">À lire sur la boîte : {notice.check.join(', ')}.</p>}
-        <GameForm initial={draft} onSubmit={onSave} submitLabel="Ajouter à ma ludothèque" />
-      </section>
-      ) : (
+      {!draft && (
         <section className="stack place">
           <h2>{shelf.length ? 'Une place l’attend' : 'Votre première boîte ira ici'}</h2>
           <Rack
@@ -272,6 +250,29 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
             <Icon n="modifier" size={18} /> Remplir la fiche à la main
           </button>
         </section>
+      )}
+      <section className="sheet absent">
+        <h2>Jeu absent du catalogue ?</h2>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void fill();
+          }}
+        >
+          <input className="input grow" value={name} onChange={(e) => setName(e.target.value)} placeholder="Nom du jeu, ex. Room 25" aria-label="Nom du jeu à pré-remplir" style={{ width: 'auto' }} />
+          <button className="btn" type="submit" disabled={busy || !name.trim()}>
+            {busy ? 'Gobelune cherche…' : smart ? 'Pré-remplir' : 'Créer la fiche'}
+          </button>
+        </form>
+        <p className="faint">{smart ? 'Gobelune remplit joueurs, durée, âge, complexité et catégories : vérifiez avant d’enregistrer.' : 'Le nom est repris dans la fiche, à compléter à la main.'}</p>
+      </section>
+      {draft && (
+      <section className="sheet place" ref={form} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
+        <h2 tabIndex={-1}>{draft?.name ? `Compléter «\u00a0${draft.name}\u00a0»` : 'Remplir la fiche à la main'}</h2>
+        {!!notice?.check?.length && <p className="notice">À lire sur la boîte : {notice.check.join(', ')}.</p>}
+        <GameForm initial={draft} onSubmit={onSave} submitLabel="Ajouter à ma ludothèque" />
+      </section>
       )}
     </div>
   );
