@@ -117,11 +117,11 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
           <input className="input" type="number" min={1} value={g.maxDuration || ''} onChange={(e) => set('maxDuration', Number(e.target.value))} />
         </label>
         <label className="field">
-          Complexité (1-5)
+          Complexité sur 5
           <input className="input" type="number" step="0.1" min={1} max={5} value={g.complexity ?? ''} onChange={(e) => set('complexity', n(e.target.value))} />
         </label>
         <label className="field">
-          Ma note (/10)
+          Ma note sur 10
           <input className="input" type="number" step="0.5" min={0} max={10} value={g.myRating ?? ''} onChange={(e) => set('myRating', n(e.target.value))} />
         </label>
       </div>

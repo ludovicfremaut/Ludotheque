@@ -1,6 +1,6 @@
-# 🎲 Ludothèque
+# Ludothèque
 
-**Votre collection de jeux de société, sous la lune.** Une application web (PWA installable) et des apps iPhone et Android, en français. Dans l’esprit de Myludo, en plus rapide, plus beau et avec un vrai **tirage au sort**.
+**On joue à quoi ce soir ?** Votre collection de jeux de société, et un dé pour choisir. Une application web (PWA installable) et des apps iPhone et Android, en français. Dans l’esprit de Myludo, en plus rapide et avec un vrai **tirage au sort**.
 
 Conçu par [letempsdunsite](https://letempsdunsite.fr).
 
@@ -8,14 +8,16 @@ Conçu par [letempsdunsite](https://letempsdunsite.fr).
 
 | | |
 |---|---|
-| ➕ **Ajout de jeux** | Saisie libre, ajout express depuis un catalogue intégré (5 950 jeux, sans réseau), **scan du code-barres** (catalogue, puis Open Products Facts), **photo de la boîte** (titre lu, puis cherché dans le catalogue), **import CSV** Myludo / BoardGameGeek / tableur |
-| 🗂 **Classement automatique** | Chaque jeu est rangé tout seul par type (coopératif, ambiance, stratégie, familial, duel, solo, enquête…), par durée (express → long) et par complexité (léger, initié, expert). Vue « étagères auto » |
-| 🎲 **Tirage au sort** | Machine à sous animée avec 4 modes (équitable, les oubliés, coups de cœur, chaos), « qui est là ? », veto, tournoi de jeux en duels, désignation du premier joueur, jeu du jour |
-| ✨ **Ce soir on joue** | Suggestions selon joueurs, temps, âge du plus jeune, complexité, envie, avec un score de correspondance et ses raisons |
-| 🔮 **Gobelune** | Compagnon IA : utilise l’IA de l’utilisateur, celle du téléphone ou celle de la version web, et répond toujours, même sans IA |
-| 📈 **Suivi** | Parties jouées, champions, prêts, liste d’envies, statistiques, sauvegarde/restauration JSON, export CSV |
+| **Ajout de jeux** | Saisie libre, ajout express depuis un catalogue intégré (5 950 jeux, sans réseau), **scan du code-barres** (catalogue, puis Open Products Facts), **photo de la boîte** (titre lu, puis cherché dans le catalogue), **import CSV** Myludo / BoardGameGeek / tableur |
+| **Classement automatique** | Chaque jeu est rangé tout seul par type (coopératif, ambiance, stratégie, familial, duel, solo, enquête…), par durée (express → long) et par complexité (léger, initié, expert). Vue « étagères auto » |
+| **Tirage au sort** | Une pile de boîtes qui défile, avec 4 modes (équitable, les oubliés, coups de cœur, chaos), « qui est là ? », veto, tournoi de jeux en duels, désignation du premier joueur, jeu du jour |
+| **Ce soir on joue** | Suggestions selon joueurs, temps, âge du plus jeune, complexité, envie, avec un score de correspondance et ses raisons |
+| **Gobelune** | Compagnon IA : utilise l’IA de l’utilisateur, celle du téléphone ou celle de la version web, et répond toujours, même sans IA |
+| **Suivi** | Parties jouées, champions, prêts, liste d’envies, statistiques, sauvegarde/restauration JSON, export CSV |
 
 Les données restent **sur l’appareil** (IndexedDB). Aucun compte, aucun serveur obligatoire.
+
+![L’accueil de Ludothèque](docs/captures/accueil-1440.png)
 
 ## Démarrer
 

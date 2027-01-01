@@ -614,7 +614,7 @@ input[type='checkbox'] {
   align-items: end;
 }
 .form-grid.two {
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
 .form-grid.wide {
   grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -885,8 +885,10 @@ a.spine:hover {
 }
 
 @container (max-width: 330px) {
-  .spine .facts .ico { display: none; }
-  .spine .facts { font-size: 0.9rem; }
+  /* Pile étroite : le nom et la durée, que l'épaisseur annonce déjà. */
+  .spine .facts > :nth-last-child(2) { display: none; }
+  .spine.t2 b { font-size: 1.4rem; }
+  .spine.t3 b { font-size: 1.6rem; }
 }
 
 /* L'étagère : des boîtes debout sur une planche. */
