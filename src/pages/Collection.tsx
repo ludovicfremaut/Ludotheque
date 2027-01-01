@@ -189,6 +189,7 @@ export default function Collection() {
               more={
                 <>
                   <span className="kind">{FAMILY_LABEL[classify(g).families[0]] ?? ''}</span>
+                  {g.favorite && <Icon n="envies" size={15} fill />}
                   {g.myRating ? (
                     <span>
                       <Icon n="note" size={15} fill /> {g.myRating.toLocaleString('fr-FR')}

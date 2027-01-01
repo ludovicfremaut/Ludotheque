@@ -12,15 +12,22 @@ header p { margin: 10px 0 0; max-width: 62ch; font-size: 1.12rem; line-height: 1
 main { padding: 28px var(--pad) 64px; max-width: 1180px; }
 section { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 48px; padding: 22px 0; border-bottom: 8px solid #d9a766; }
 section > * { grid-column: 2; margin: 0; }
-/* Chaque titre est une boîte couchée, comme dans l'app. */
-section > h2 { grid-column: 1; grid-row: 1 / span 9; align-self: start; padding: 16px; font-size: 1.5rem; border-radius: 4px; background: #c12d1a; border-bottom: 7px solid #931f10; color: #fff; }
-section:nth-of-type(7n + 2) > h2 { background: #1d5a9e; border-color: #143f71; }
-section:nth-of-type(7n + 3) > h2 { background: #1f6b45; border-color: #134a2e; }
-section:nth-of-type(7n + 4) > h2 { background: #ec7f2c; border-color: #d4671a; color: #1b1a17; }
-section:nth-of-type(7n + 5) > h2 { background: #7c1f33; border-color: #551221; }
-section:nth-of-type(7n + 6) > h2 { background: #0e6b73; border-color: #08484e; }
-section:nth-of-type(7n) > h2 { background: #33312b; border-color: #1b1a17; }
-.gobelin { float: right; margin: 0 0 -26px 20px; }
+section > h2 { grid-column: 1; grid-row: 1 / span 9; align-self: start; padding-left: 16px; border-left: 12px solid var(--boite); font-size: 1.6rem; }
+/* Le sommaire est une pile de boîtes, et Gobelune est assise dessus. */
+nav a:nth-of-type(7n + 1), section:nth-of-type(7n + 1) { --boite: #c12d1a; --bas: #931f10; --encre: #fff; }
+nav a:nth-of-type(7n + 2), section:nth-of-type(7n + 2) { --boite: #1d5a9e; --bas: #143f71; --encre: #fff; }
+nav a:nth-of-type(7n + 3), section:nth-of-type(7n + 3) { --boite: #1f6b45; --bas: #134a2e; --encre: #fff; }
+nav a:nth-of-type(7n + 4), section:nth-of-type(7n + 4) { --boite: #ec7f2c; --bas: #d4671a; --encre: #1b1a17; }
+nav a:nth-of-type(7n + 5), section:nth-of-type(7n + 5) { --boite: #7c1f33; --bas: #551221; --encre: #fff; }
+nav a:nth-of-type(7n + 6), section:nth-of-type(7n + 6) { --boite: #0e6b73; --bas: #08484e; --encre: #fff; }
+nav a:nth-of-type(7n), section:nth-of-type(7n) { --boite: #33312b; --bas: #1b1a17; --encre: #fff; }
+nav { display: grid; justify-items: start; margin-bottom: 22px; border-bottom: 12px solid #d9a766; }
+nav a { display: flex; align-items: center; width: min(100%, var(--large, 400px)); min-height: 50px; padding: 8px 16px 12px; border-radius: 4px; background: var(--boite); border-bottom: 6px solid var(--bas); color: var(--encre); font: 900 1.3rem/1.05 'Londrina Solid', 'Arial Narrow', sans-serif; text-decoration: none; }
+nav a:nth-of-type(3n + 2) { --large: 440px; }
+nav a:nth-of-type(3n) { --large: 420px; }
+nav a:hover { text-decoration: underline; }
+.gobelin { margin: 0 0 -2px 36px; }
+section { scroll-margin-top: 12px; }
 section > p + p, section > h2 + ul, section > p + ul { margin-top: 12px; }
 @media (max-width: 1099px) { section > h2 + * { margin-top: 8px; } }
 ul { padding-left: 1.2em; }
@@ -38,4 +45,10 @@ th, td { text-align: left; vertical-align: top; padding: 10px 14px 10px 0; borde
   td { border: 0; padding: 4px 0; }
   td:first-child { font-weight: 700; }
   tr { padding: 12px 0; border-bottom: 2px solid #c9c6bc; }
+}
+@media (min-width: 1400px) {
+  main { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) 440px; gap: 0 64px; align-items: start; }
+  main > * { grid-column: 1; }
+  nav { grid-area: 1 / 2 / span 12; position: sticky; top: 24px; }
+  section { grid-template-columns: 250px minmax(0, 1fr); gap: 0 32px; }
 }

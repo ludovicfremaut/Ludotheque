@@ -10,36 +10,45 @@
   <body>
     <header>
       <a class="brand" href="./"><img src="./icons/icon.svg" width="40" height="40" alt="" /> Ludothèque</a>
-      <svg class="gobelin"`} width="90" height="108" viewBox="0 0 70 84" aria-hidden="true"><path fill="#1F6B45" d="M26 15 2 9c0 12 8 21 22 22z" /><path fill="#1F6B45" d="M44 15 68 9c0 12-8 21-22 22z" /><path fill="#1F6B45" d="M35 6a19 19 0 0 1 12 33c2 14 12 20 14 33H9c2-13 12-19 14-33A19 19 0 0 1 35 6z" /><path fill="#154D31" d="M7 71h56a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z" /><path fill="#F6C21C" d="M39 47a10 10 0 1 0 5 16 9 9 0 0 1-5-16z" /><circle cx="28" cy="24" r="4.5" fill="#fff" /><circle cx="42" cy="24" r="4.5" fill="#fff" /><circle cx="29" cy="25" r="2.2" fill="#1B1A17" /><circle cx="43" cy="25" r="2.2" fill="#1B1A17" /><path d="M28 33c4 4 10 4 14 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" /></svg>
       <h1>Assistance</h1>
       <p>Un souci avec l’app ? Les réponses aux questions les plus fréquentes, et l’adresse où nous écrire.</p>
     </header>
     <main>
-      <section>
+      <nav aria-label="Les questions">
+        <svg class="gobelin" width="90" height="108" viewBox="0 0 70 84" aria-hidden="true"><path fill="#1F6B45" d="M26 15 2 9c0 12 8 21 22 22z" /><path fill="#1F6B45" d="M44 15 68 9c0 12-8 21-22 22z" /><path fill="#1F6B45" d="M35 6a19 19 0 0 1 12 33c2 14 12 20 14 33H9c2-13 12-19 14-33A19 19 0 0 1 35 6z" /><path fill="#154D31" d="M7 71h56a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z" /><path fill="#F6C21C" d="M39 47a10 10 0 1 0 5 16 9 9 0 0 1-5-16z" /><circle cx="28" cy="24" r="4.5" fill="#fff" /><circle cx="42" cy="24" r="4.5" fill="#fff" /><circle cx="29" cy="25" r="2.2" fill="#1B1A17" /><circle cx="43" cy="25" r="2.2" fill="#1B1A17" /><path d="M28 33c4 4 10 4 14 0" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" /></svg>
+        <a href="#q1">La caméra ne s’ouvre pas</a>
+        <a href="#q2">Gobelune répond « sans IA »</a>
+        <a href="#q3">Mon jeu ou son code-barres est introuvable</a>
+        <a href="#q4">Les images de mes jeux ont changé</a>
+        <a href="#q5">Je change de téléphone</a>
+        <a href="#q6">Effacer mes données</a>
+        <a href="#q7">Nous écrire</a>
+      </nav>
+      <section id="q1">
         <h2>La caméra ne s’ouvre pas</h2>
         <p>Autorisez l’appareil photo pour Ludothèque dans les réglages du téléphone. Vous pouvez aussi taper le code-barres ou le nom du jeu.</p>
       </section>
-      <section>
+      <section id="q2">
         <h2>Gobelune répond « sans IA »</h2>
         <p>Votre téléphone n’a pas d’IA intégrée, ou elle n’est pas activée. Sur iPhone compatible, activez Apple Intelligence dans les réglages de l’iPhone. Sur Android compatible, ouvrez Réglages dans l’app pour installer l’IA du téléphone. Vous pouvez aussi brancher votre propre IA au même endroit.</p>
       </section>
-      <section>
+      <section id="q3">
         <h2>Mon jeu ou son code-barres est introuvable</h2>
         <p>Essayez un seul mot du titre, ou son nom anglais. Sinon, tapez le nom dans « Jeu absent du catalogue ? » et complétez la fiche. Le code-barres scanné reste sur la fiche.</p>
       </section>
-      <section>
+      <section id="q4">
         <h2>Les images de mes jeux ont changé</h2>
-        <p>L’app n’affiche plus les photos des boutiques. Chaque jeu a une vignette dessinée selon son type. Pour mettre votre photo, ouvrez le jeu, puis <b>Modifier</b>, et touchez l’image. Vos photos déjà prises sont gardées.</p>
+        <p>L’app n’affiche plus les photos des boutiques. Chaque jeu a une boîte dessinée, à sa couleur. Pour mettre votre photo, ouvrez le jeu, puis <b>Modifier</b>, et touchez <b>Photo</b>. Vos photos déjà prises sont gardées.</p>
       </section>
-      <section>
+      <section id="q5">
         <h2>Je change de téléphone</h2>
         <p>Dans l’app, ouvrez <b>Réglages → Sauvegarde complète (JSON)</b> et envoyez-vous le fichier. Sur le nouveau téléphone, choisissez <b>Restaurer une sauvegarde</b>.</p>
       </section>
-      <section>
+      <section id="q6">
         <h2>Effacer mes données</h2>
         <p>Utilisez <b>Réglages → Tout effacer</b>. Il n’y a aucun compte à supprimer.</p>
       </section>
-      <section>
+      <section id="q7">
         <h2>Nous écrire</h2>
         <p>Une question, un bug, une idée ? Écrivez à <a href="mailto:contact@letempsdunsite.fr?subject=Ludoth%C3%A8que">contact@letempsdunsite.fr</a> en indiquant votre modèle de téléphone.</p>
       </section>

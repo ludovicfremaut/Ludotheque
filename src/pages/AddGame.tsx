@@ -170,8 +170,11 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
   // Code et photo déjà obtenus : ils suivent le jeu choisi ensuite.
   const kept = { ...(draft?.ean && { ean: draft.ean }), ...(draft?.image && { image: draft.image }) };
   useEffect(() => {
-    if (notice?.suggestions?.length) window.scrollTo(0, 0); // la question est en haut, la fiche en dessous
-    else if (draft) form.current?.scrollIntoView({ block: 'start' });
+    if (notice?.suggestions?.length || notice?.unknownEan) window.scrollTo(0, 0); // la question est en haut, la fiche en dessous
+    else if (draft) {
+      form.current?.scrollIntoView({ block: 'start' });
+      form.current?.querySelector('h2')?.focus({ preventScroll: true });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -199,8 +202,8 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
   };
 
   return (
-    <div className="cols">
-      <section className="sheet">
+    <div className={draft ? 'add filling' : 'add'}>
+      <section className="sheet find">
         {notice?.unknownEan && (
           <p>
             <b>Code {draft?.ean} inconnu.</b>{' '}
@@ -223,7 +226,9 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
         <h2>Chercher dans le catalogue</h2>
         <p className="faint">Tapez un nom, en français ou en anglais. La recherche marche aussi sans réseau.</p>
         <CatalogSearch onPick={(c) => onPick(c, kept)} />
-        <h3>Jeu absent du catalogue ?</h3>
+      </section>
+      <section className="sheet absent">
+        <h2>Jeu absent du catalogue ?</h2>
         <form
           className="row"
           onSubmit={(e) => {
@@ -239,13 +244,13 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
         <p className="faint">{smart ? 'Gobelune remplit joueurs, durée, âge, complexité et catégories : vérifiez avant d’enregistrer.' : 'Le nom est repris dans la fiche, à compléter à la main.'}</p>
       </section>
       {draft ? (
-      <section className="sheet" ref={form} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
-        <h2>{draft?.name ? `Compléter «\u00a0${draft.name}\u00a0»` : 'Remplir la fiche à la main'}</h2>
+      <section className="sheet place" ref={form} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
+        <h2 tabIndex={-1}>{draft?.name ? `Compléter «\u00a0${draft.name}\u00a0»` : 'Remplir la fiche à la main'}</h2>
         {!!notice?.check?.length && <p className="notice">À lire sur la boîte : {notice.check.join(', ')}.</p>}
         <GameForm initial={draft} onSubmit={onSave} submitLabel="Ajouter à ma ludothèque" />
       </section>
       ) : (
-        <section className="stack">
+        <section className="stack place">
           <h2>{shelf.length ? 'Une place l’attend' : 'Votre première boîte ira ici'}</h2>
           <Rack
             id="place-libre"

@@ -260,6 +260,8 @@ export function Settings() {
   const [name, setName] = useState(settings.playerName);
   const file = useRef<HTMLInputElement>(null);
   const owned = state.games.filter((g) => g.status === 'owned');
+  const gone = state.games.filter((g) => g.status === 'sold').length;
+  const wished = state.games.length - owned.length - gone;
   const around = [...new Set([settings.playerName, ...settings.friends].filter(Boolean))].slice(0, 8);
 
   const save = (name: string, content: string, type: string) => download(name, content, type).catch(() => toast('Export impossible, réessayez'));
@@ -284,7 +286,7 @@ export function Settings() {
       <AiSettings />
       <section className="sheet">
         <h2>Copie de sécurité</h2>
-        {state.games.length > 0 && <p className="numbers">{plural(owned.length, 'jeu', 'jeux')}, {plural(state.games.length - owned.length, 'autre fiche', 'autres fiches')} et {plural(state.plays.length, 'partie')} à garder</p>}
+        {state.games.length > 0 && <p className="numbers">{[plural(owned.length, 'jeu', 'jeux'), wished && plural(wished, 'envie'), gone && plural(gone, 'jeu vendu', 'jeux vendus')].filter(Boolean).join(', ')} et {plural(state.plays.length, 'partie')} à garder</p>}
         {owned.length > 0 && (
           <span className="mini-rack big" aria-hidden>
             {owned.slice(0, 60).map((x) => (

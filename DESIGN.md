@@ -37,7 +37,7 @@ La couleur d'une boîte vient du nom du jeu : elle ne change jamais. Aucun jaune
 
 **Les joueurs sont des pions** de bois, une couleur par prénom : premier joueur, emprunteur, gagnant.
 
-**Ce que chaque page a de Ludothèque.** Ajouter : la place en pointillés qui attend la prochaine boîte, à côté des dernières arrivées. Envies : une boîte en pointillés à la fin, qui demande la suivante. Prêts : la place vide entre ses voisines, au nom de celui qui a le jeu. Tournoi : les boîtes montrées sont celles qui jouent. Réglages : un pion par joueur, et l'étagère de ce qu'il y a à sauvegarder. Assistance et Confidentialité : chaque question est une boîte couchée. Deux joueurs connus n'ont pas la même couleur de pion, jusqu'à sept.
+**Ce que chaque page a de Ludothèque.** Ajouter : la place en pointillés qui attend la prochaine boîte, à côté des dernières arrivées. Envies : une boîte en pointillés à la fin, qui demande la suivante. Prêts : la place vide entre ses voisines, au nom de celui qui a le jeu. Tournoi : les boîtes montrées sont celles qui jouent. Réglages : un pion par joueur, et l'étagère de ce qu'il y a à sauvegarder. Assistance et Confidentialité : le sommaire est une pile de boîtes, une par question, et Gobelune est assise dessus. Deux joueurs connus n'ont pas la même couleur de pion, jusqu'à sept.
 
 **Le menu** est une piste de jeu : des cases reliées par un trait, la case rouge est celle où l'on est. Ses entrées, les mêmes aux trois largeurs : Accueil, Collection, Tirage au sort, Ce soir on joue, Gobelune, Ajouter un jeu, Liste d'envies, Prêts, Statistiques, Réglages. Au téléphone : Accueil, Collection, Tirage au sort et Gobelune restent visibles ; les autres s'ouvrent par le bouton « Plus ».
 
