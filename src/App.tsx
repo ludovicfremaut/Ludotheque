@@ -28,7 +28,7 @@ const NAV: { to: string; label: string; ico: IconName; end?: boolean }[] = [
 /** Au téléphone, ces quatre-là restent visibles. Les autres sont derrière « Plus » : aucune ne se perd (DESIGN.md). */
 const TABS = ['/', '/collection', '/tirage', '/compagnon'];
 const IN_BAR = NAV.filter((n) => TABS.includes(n.to));
-const IN_DRAWER = NAV.filter((n) => !TABS.includes(n.to));
+const IN_DRAWER = NAV.filter((n) => !TABS.includes(n.to) && n.to !== '/prets');
 
 const Entry = ({ n, className }: { n: (typeof NAV)[number]; className: string }) => (
   <NavLink to={n.to} end={n.end} className={className}>
