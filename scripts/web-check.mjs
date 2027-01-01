@@ -151,8 +151,8 @@ async function screens() {
         await page.getByText('Aucune boîte ne convient').waitFor();
         await look('tirage-sans-jeu');
         await page.goto(`${site.url}#/ajouter`);
-        await page.getByLabel('Nom du jeu à pré-remplir').fill('Anticonstitutionnellement Vôtre');
-        await page.getByRole('button', { name: 'Créer la fiche' }).click();
+        await page.getByRole('button', { name: 'Remplir la fiche à la main' }).click();
+        await page.getByLabel('Nom du jeu *').fill('Anticonstitutionnellement Vôtre');
         await look('fiche-a-remplir');
         for (const label of ['Joueurs min', 'Joueurs max', 'Durée min']) await page.getByLabel(label).fill('3');
         await page.getByRole('button', { name: 'Ajouter à ma ludothèque' }).click();
