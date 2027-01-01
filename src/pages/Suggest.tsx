@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { atHome, durationLabel, minutesLabel, playersLabel, plural, suggest, type Family, type WeightClass } from '../core';
+import { atHome, minutesLabel, plural, suggest, type Family, type WeightClass } from '../core';
 import { useSession } from '../services/session';
 import { useStore } from '../services/store';
-import { Cover, Empty, PageHead, Score, Stepper } from '../ui/components';
+import { Empty, PageHead, Spine, Stepper } from '../ui/components';
 import { Dropdown, FamilyPicker, Pager, usePaged } from '../ui/paging';
 
 const PER_PAGE = 8;
@@ -62,20 +62,18 @@ export default function Suggest() {
       {res.length ? (
         <>
           <p className="numbers">{plural(res.length, 'jeu convient', 'jeux conviennent')}</p>
-          {slice.map((s, i) => (
-            <Link key={s.game.id} to={`/jeu/${s.game.id}`} className={`result ${page === 0 && i === 0 ? 'best' : ''}`}>
-              <Cover game={s.game} />
-              <div style={{ minWidth: 0 }}>
+          <p>Plus la boîte avance, mieux elle convient.</p>
+          <div className="pile fits">
+            {slice.map((s, i) => (
+              <article key={s.game.id} className={page === 0 && i === 0 ? 'best' : ''}>
                 {page === 0 && i === 0 && <span className="tag now">Le meilleur choix</span>}
-                <h3>{s.game.name}</h3>
-                <p>{s.reasons.map((r, k) => (k ? r[0].toLowerCase() + r.slice(1) : r)).join(', ') || 'Convient à vos réglages'}</p>
-                <p className="faint">
-                  {playersLabel(s.game.minPlayers, s.game.maxPlayers)} joueurs, {durationLabel(s.game.minDuration, s.game.maxDuration)}
+                <Spine game={s.game} width={34 + s.score * 0.66} />
+                <p>
+                  <b>{s.score} %.</b> {s.reasons.map((r, k) => (k ? r[0].toLowerCase() + r.slice(1) : r)).join(', ') || 'Convient à vos réglages'}
                 </p>
-              </div>
-              <Score value={s.score} />
-            </Link>
-          ))}
+              </article>
+            ))}
+          </div>
           <Pager page={page} pages={pages} onChange={(p) => (setPage(p), window.scrollTo({ top: 0 }))} />
         </>
       ) : games.length ? (

@@ -116,12 +116,14 @@ export default function Companion() {
 
   return (
     <>
-      <PageHead title="Gobelune" action={<Gobelin size={96} className="host" />}>
+      <PageHead title="Gobelune">
         Demandez un conseil à Gobelune, votre compagnon de table, ou découvrez un jeu que vous n’avez pas.
       </PageHead>
       <div className="page">
       <div className="cols talk">
         <section className="sheet">
+          <div className="table-talk">
+          <Gobelin size={104} className="host" />
           <div className="chat" aria-live="polite">
             {messages.map((m, i) => (
               <div key={i} className={`bubble ${m.role === 'user' ? 'me' : 'bot'}`}>
@@ -141,6 +143,7 @@ export default function Companion() {
               </div>
             )}
             <div ref={end} />
+          </div>
           </div>
           <div className="row" style={{ gap: 6 }}>
             {['Un coop à 3 en 45 min', 'Surprends-moi, on est deux', 'Un jeu à découvrir ?', 'Quels jeux ressortir ?', 'Mes stats'].map((s) => (

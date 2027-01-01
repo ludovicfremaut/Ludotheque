@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { classify, DURATION_LABEL, FAMILY_LABEL, fold, plural, WEIGHT_LABEL, shelves, lastPlayed, type Family, type Game } from '../core';
 import { useSession } from '../services/session';
 import { useStore } from '../services/store';
-import { Empty, GameCard, GameRow, PageHead, Segment, Upright, uprightWidth } from '../ui/components';
+import { Empty, GameCard, PageHead, Segment, Spine, Upright, uprightWidth } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { Dropdown, FamilyPicker, Pager, Rack, useIsMobile, usePaged } from '../ui/paging';
 
@@ -181,10 +181,11 @@ export default function Collection() {
           ))}
         </div>
       ) : view === 'liste' ? (
-        <div className="sheet lines" style={{ gap: 0 }}>
+        <div className="pile">
           {slice.map((g) => (
-            <GameRow key={g.id} game={g} right={g.myRating ? <b className="name">{g.myRating.toFixed(1)}</b> : undefined} />
+            <Spine key={g.id} game={g} />
           ))}
+          <div className="plank" />
         </div>
       ) : (
         <div className="stack" style={{ gap: 28 }}>

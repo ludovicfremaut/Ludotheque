@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { atHome, candidates, draw, DRAW_MODES, durationLabel, minutesLabel, playersLabel, plural, reel, type Criteria, type DrawMode, type Family, type Game } from '../core';
 import { useSession } from '../services/session';
 import { store, useStore } from '../services/store';
-import { Confetti, Cover, Empty, FamilyTags, PageHead, Segment, Spine, Stepper, toast } from '../ui/components';
+import { colourOf, Confetti, Cover, Empty, FamilyTags, PageHead, Pawns, Segment, Spine, Stepper, toast } from '../ui/components';
 import { Die, Icon } from '../ui/Icon';
 import { Dropdown, FamilyPicker } from '../ui/paging';
 
@@ -11,6 +11,8 @@ const TIMES = [15, 30, 45, 60, 90, 120, 0];
 /** Hauteur d'une boîte qui défile, et de la fenêtre où elle passe. */
 const STEP = 60;
 const WINDOW = 294;
+/** Le résultat prend le curseur : un lecteur d'écran l'annonce, et le clavier repart de là. */
+const said = (el: HTMLElement | null) => el?.focus({ preventScroll: true });
 const at = (i: number) => WINDOW / 2 - 28 - i * STEP;
 
 export default function Draw() {
@@ -34,7 +36,11 @@ export default function Draw() {
   const [played, setPlayed] = useState(false);
   const [winner, setWinner] = useState<Game | null>(null);
   const [burst, setBurst] = useState(0);
-  const [tab, setTab] = useState<'tirage' | 'tournoi' | 'premier'>('tirage');
+  // Chaque façon de tirer a son adresse : #/tirage?avec=tournoi
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('avec');
+  const tab = asked === 'tournoi' || asked === 'premier' ? asked : 'tirage';
+  const setTab = (t: string) => setParams(t === 'tirage' ? {} : { avec: t }, { replace: true });
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -45,6 +51,7 @@ export default function Draw() {
   const waiting = Array.from({ length: 8 }, (_, i) => pool[i % pool.length]).filter(Boolean);
 
   const roll = () => {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const w = draw(games, criteria, mode, plays, vetoed);
     if (!w) return toast('Aucun jeu ne correspond : élargissez les critères');
     const base = reel(pool, w, Math.min(34, 14 + pool.length * 2));
@@ -69,7 +76,7 @@ export default function Draw() {
       setRolling(false);
       setBurst((b) => b + 1);
       navigator.vibrate?.(60);
-    }, 3700);
+    }, still ? 400 : 3700);
   };
 
   const togglePresent = (f: string) =>
@@ -123,7 +130,7 @@ export default function Draw() {
                 <Cover game={winner} />
                 <div className="stack">
                   <p>Le dé a parlé. Ce soir, vous jouez à</p>
-                  <h2>{winner.name}</h2>
+                  <h2 tabIndex={-1} ref={said}>{winner.name}</h2>
                   <p>
                     {playersLabel(winner.minPlayers, winner.maxPlayers)} joueurs, {durationLabel(winner.minDuration, winner.maxDuration)}
                   </p>
@@ -160,6 +167,10 @@ export default function Draw() {
                   </div>
                 </div>
               </div>
+            ) : !pool.length ? (
+              <Empty title="Aucune boîte ne convient à cette soirée">
+                <p>Donnez plus de temps, ou changez le nombre de joueurs.{lent > 0 && ` ${plural(lent, 'jeu prêté manque', 'jeux prêtés manquent')} sur l’étagère.`}</p>
+              </Empty>
             ) : (
               <>
                 <div className="reel" aria-hidden={!rolling}>
@@ -169,12 +180,13 @@ export default function Draw() {
                     ))}
                   </div>
                 </div>
-                <button className={`die-btn ${rolling ? 'rolling' : ''}`} onClick={roll} disabled={!pool.length || rolling}>
+                <button className={`die-btn ${rolling ? 'rolling' : ''}`} onClick={roll} disabled={rolling}>
                   <Die size={104} />
                   {rolling ? 'Le dé roule' : 'Lancer le tirage'}
                 </button>
-                <p style={{ textAlign: 'center' }}>
-                  <b>{plural(pool.length, 'jeu', 'jeux')}</b> en lice. {DRAW_MODES[mode].hint}.{lent > 0 && ` ${plural(lent, 'jeu prêté est mis', 'jeux prêtés sont mis')} de côté.`}
+                <p style={{ textAlign: 'center' }} aria-live="polite">
+                  <b>{plural(pool.length, 'jeu', 'jeux')}</b> en lice. {DRAW_MODES[mode].hint}.
+                  {lent > 0 && ` ${plural(lent, 'jeu prêté est mis', 'jeux prêtés sont mis')} de côté.`}
                 </p>
               </>
             )}
@@ -260,7 +272,7 @@ function Tournament({ pool, onWin, burst }: { pool: Game[]; onWin: () => void; b
           <Cover game={champion} />
           <div className="stack">
             <p>Le champion de la soirée</p>
-            <h2>{champion.name}</h2>
+            <h2 tabIndex={-1} ref={said}>{champion.name}</h2>
             <div className="row">
               <Link to={`/jeu/${champion.id}`} className="btn primary">
                 Voir sa fiche
@@ -276,20 +288,37 @@ function Tournament({ pool, onWin, burst }: { pool: Game[]; onWin: () => void; b
           <h2>Lequel vous tente le plus ?</h2>
           <div className="duel">
             {[a, b].map((g, i) => (
-              <button key={g.id + i} className="gcard" onClick={() => choose(g)} aria-label={`Choisir ${g.name}`}>
+              <button key={g.id + i} className={`gcard ${colourOf(g)}`} onClick={() => choose(g)} aria-label={`Choisir ${g.name}`}>
                 <Cover game={g} />
+                <span className="side">
+                  <b className="side-name">{g.name}</b>
+                </span>
               </button>
             ))}
           </div>
         </>
       ) : (
-        <>
-          <h2>{pool.length < 2 ? 'Il faut au moins deux jeux en lice' : `${Math.min(8, pool.length)} jeux, un seul champion`}</h2>
-          <p>{pool.length < 2 ? 'Élargissez les réglages de la soirée, dans « Le dé ».' : 'Ils sont tirés parmi ceux qui conviennent à la soirée réglée dans « Le dé ».'}</p>
-          <button className="btn primary big" onClick={start} disabled={pool.length < 2}>
-            Lancer le tournoi
-          </button>
-        </>
+        <div className="versus">
+          <div className="stack" style={{ gap: 16 }}>
+            <h2>{pool.length < 2 ? 'Il faut au moins deux jeux en lice' : `${Math.min(8, pool.length)} jeux, un seul champion`}</h2>
+            <p>{pool.length < 2 ? 'Élargissez les réglages de la soirée, dans « Le dé ».' : 'Ils sont tirés parmi ceux qui conviennent à la soirée réglée dans « Le dé ».'}</p>
+            <button className="btn primary big" onClick={start} disabled={pool.length < 2}>
+              Lancer le tournoi
+            </button>
+          </div>
+          {pool.length > 1 && (
+            <div className="sides">
+              {[0, 1].map((side) => (
+                <div key={side} className="pile">
+                  {pool.slice(0, 8).filter((_, i) => i % 2 === side).map((g) => (
+                    <Spine key={g.id} game={g} level={1} width={100} right="" still />
+                  ))}
+                  <div className="plank" />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
     </section>
   );
@@ -320,8 +349,9 @@ function FirstPlayer({ friends }: { friends: string[] }) {
         Les joueurs, séparés par des virgules
         <input className="input" value={names} onChange={(e) => setNames(e.target.value)} placeholder="Camille, Max, Léa" />
       </label>
+      {list.length > 0 && <Pawns names={list.slice(0, 12)} pick={pick} />}
       <p className="first-name" aria-live="polite">
-        {pick}
+        {spin ? 'Ça tourne…' : pick ? `${pick} commence` : list.length > 1 ? 'Qui avance son pion ?' : 'Écrivez au moins deux prénoms'}
       </p>
       <button className="btn primary big" onClick={go} disabled={spin}>
         Désigner le premier joueur

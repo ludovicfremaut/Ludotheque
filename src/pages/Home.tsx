@@ -17,6 +17,7 @@ const EXAMPLES = [
 
 export default function Home() {
   const games = useStore((s) => s.games);
+  const playerName = useStore((s) => s.settings.playerName);
   const plays = useStore((s) => s.plays);
   const loans = useStore((s) => s.loans);
   const [players, setPlayers] = useSession('soir:joueurs', 4);
@@ -72,6 +73,7 @@ export default function Home() {
       </>
     );
 
+  const hello = playerName ? `${new Date().getHours() >= 18 || new Date().getHours() < 5 ? 'Bonsoir' : 'Bonjour'} ${playerName}. ` : '';
   const stats = collectionStats(games, plays);
   const here = atHome(games, loans);
   const fits = suggest(here, { players, time: time }, plays, 200);
@@ -86,7 +88,7 @@ export default function Home() {
         <div className="stage">
           <div className="stage-text">
             <h1>On joue à quoi ce soir ?</h1>
-            <p className="lead">Dites combien vous êtes et le temps que vous avez : les jeux qui conviennent montent sur la pile.</p>
+            <p className="lead">{hello}Dites combien vous êtes et le temps que vous avez : les jeux qui conviennent montent sur la pile.</p>
             <div className="ask">
               <div className="field">
                 Joueurs

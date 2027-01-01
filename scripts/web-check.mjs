@@ -18,7 +18,7 @@ const ALLOWED = /^(localhost|world\.openproductsfacts\.org|ludotheque-lumo\.frem
 /** Nom tapé, et nom du catalogue quand il diffère. */
 const FULL = { Catane: 'Les Colons de Catane' };
 const TEN = ['Catane', 'Dixit', 'Azul', 'Dobble', '7 Wonders', 'Carcassonne', 'Kingdomino', 'Skyjo', 'Uno', 'Monopoly'];
-const SCREENS = ['', 'tirage', 'ce-soir', 'collection', 'ajouter', 'prets', 'envies', 'statistiques', 'compagnon', 'reglages', 'stats', 'plus'] // les deux dernières : adresses d'avant la 3.0;
+const SCREENS = ['', 'tirage', 'ce-soir', 'collection', 'ajouter', 'prets', 'envies', 'tirage?avec=tournoi', 'tirage?avec=premier', 'statistiques', 'compagnon', 'reglages', 'stats', 'plus'] // les deux dernières : adresses d'avant la 3.0;
 
 const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
@@ -121,8 +121,17 @@ async function screens() {
           await page.waitForTimeout(500);
           const [wide, text] = await page.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, document.body.innerText + document.title]);
           assert.ok(wide <= 0, `« ${name} » déborde de ${wide} px (${size})`);
+          // Un texte qui sort sans barre de défilement : la page le coupe, et personne ne peut le lire.
+          const cut = await page.evaluate(() =>
+            [...document.querySelectorAll('main *')]
+              .filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+              .filter((e) => !e.closest('.reel, .confetti'))
+              .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
+              .map((e) => e.textContent.trim().slice(0, 40)),
+          );
+          assert.deepEqual(cut, [], `texte coupé à droite sur « ${name} » (${size})`);
           assert.doesNotMatch(text, /\blumo\b/i, `ancien nom sur « ${name} »`);
-          if (CAPTURES && size !== 'petit') await page.screenshot({ path: join(CAPTURES, `${size}-${colorScheme === 'dark' ? 'sombre' : 'clair'}-${name}.png`), fullPage: true });
+          if (CAPTURES && size !== 'petit') await page.screenshot({ path: join(CAPTURES, `${size}-${colorScheme === 'dark' ? 'sombre' : 'clair'}-${name.replace(/\W+/g, '-')}.png`), fullPage: true });
         };
         await look('premier-lancement');
         await page.getByRole('button', { name: /démo/ }).click();
@@ -133,6 +142,20 @@ async function screens() {
         }
         await page.goto(`${site.url}#/jeu/splendor`);
         await look('fiche');
+        // Des états que l'on n'atteint qu'en se servant de l'app.
+        await page.goto(`${site.url}#/prets`);
+        await page.getByRole('button', { name: 'Rendu' }).click();
+        await look('pret-rendu');
+        await page.goto(`${site.url}#/tirage`);
+        for (let i = 0; i < 16; i++) await page.getByRole('button', { name: 'Joueurs : plus' }).click();
+        await page.getByText('Aucune boîte ne convient').waitFor();
+        await look('tirage-sans-jeu');
+        await page.goto(`${site.url}#/ajouter`);
+        await page.getByLabel('Nom du jeu *').fill('Anticonstitutionnellement Vôtre');
+        for (const label of ['Joueurs min', 'Joueurs max', 'Durée min']) await page.getByLabel(label).fill('3');
+        await page.getByRole('button', { name: 'Ajouter à ma ludothèque' }).click();
+        await page.getByRole('heading', { name: 'Anticonstitutionnellement Vôtre', exact: true }).waitFor();
+        await look('nom-long');
         for (const doc of ['confidentialite', 'assistance']) {
           await page.goto(`${site.url}${doc}.html`);
           await look(doc);
@@ -144,7 +167,7 @@ async function screens() {
     ),
   );
   site.close();
-  console.log(`✓ ${SCREENS.length + 4} écrans × téléphone, petit téléphone et ordinateur, en clair et en sombre : ni débordement, ni ancien nom, ni serveur non prévu`);
+  console.log(`✓ ${SCREENS.length + 7} écrans × téléphone, petit téléphone et ordinateur, en clair et en sombre : ni débordement, ni ancien nom, ni serveur non prévu`);
 }
 
 async function update() {

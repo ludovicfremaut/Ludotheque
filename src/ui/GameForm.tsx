@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { ownImage, slugify, uid, type Game } from '../core';
 import { fileToCover } from '../services/image';
-import { toast } from './components';
+import { Cover, toast } from './components';
 import { Icon } from './Icon';
 
 const list = (s: string) =>
@@ -50,9 +50,12 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
       }}
     >
       <div className="row" style={{ alignItems: 'start', flexWrap: 'nowrap' }}>
-        <button type="button" className="drop" style={{ width: 120, flex: 'none', padding: photo ? 0 : 20, overflow: 'hidden' }} onClick={() => file.current?.click()} aria-label="Photo du jeu">
-          {photo ? <img src={photo} alt="" style={{ aspectRatio: '1', objectFit: 'cover' }} /> : <span><Icon n="photo" /> Photo</span>}
-        </button>
+        <div className="box-draft">
+          {g.name.trim() || photo ? <Cover game={{ ...g, name: g.name.trim() || 'Votre jeu', categories: list(cats), mechanics: list(mecs) }} /> : <div className="box-blank">Votre boîte se dessine ici</div>}
+          <button type="button" className="btn soft sm" onClick={() => file.current?.click()} aria-label="Photo du jeu">
+            <Icon n="photo" /> {photo ? 'Changer' : 'Photo'}
+          </button>
+        </div>
         <input
           ref={file}
           type="file"

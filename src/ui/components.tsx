@@ -8,7 +8,7 @@ import { Vignette } from './Vignette';
 
 type Named = Partial<Game> & { name: string };
 const COLOURS = ['rouge', 'bleu', 'vert', 'orange', 'blanc', 'encre', 'bordeaux', 'canard'];
-const colourOf = (g: Named) => `boite b-${COLOURS[(hashOf(g.name) >>> 5) % COLOURS.length]}`;
+export const colourOf = (g: Named) => `boite b-${COLOURS[(hashOf(g.name) >>> 5) % COLOURS.length]}`;
 /** Plus la partie est longue, plus la boîte est épaisse : c'est la règle de toutes les boîtes de l'app. */
 const thickness = (g: Named) => {
   const t = ((g.minDuration ?? 30) + (g.maxDuration ?? g.minDuration ?? 30)) / 2;
@@ -47,7 +47,7 @@ export function Cover({ game, className = '' }: { game: Named; className?: strin
       </div>
     );
   const longest = Math.max(...game.name.split(/[\s-]+/).map((w) => w.length));
-  const size = Math.max(9, Math.min(21, 150 / Math.max(longest, 7), 84 / Math.sqrt(game.name.length)));
+  const size = Math.max(5.5, Math.min(21, 150 / Math.max(longest, 7), 84 / Math.sqrt(game.name.length)));
   return (
     <div className={`cover drawn ${colourOf(game)} ${className}`} role="img" aria-label={game.name}>
       <span className="cover-name" style={{ fontSize: `${size}cqw` }}>
@@ -70,9 +70,9 @@ const facts = (g: Game) => (
 );
 
 /** Une boîte couchée, vue par la tranche : l'élément de la pile. */
-export function Spine({ game, right, level, still = false }: { game: Game; right?: ReactNode; level?: number; still?: boolean }) {
+export function Spine({ game, right, level, width, still = false }: { game: Game; right?: ReactNode; level?: number; width?: number; still?: boolean }) {
   const h = hashOf(game.name);
-  const style = { '--dx': `${(h >>> 3) % 6}%`, '--w': `${100 - ((h >>> 3) % 6) - ((h >>> 7) % 5)}%` } as CSSProperties;
+  const style = (width !== undefined ? { '--w': `${width}%`, '--dx': '0%' } : { '--dx': `${(h >>> 3) % 6}%`, '--w': `${100 - ((h >>> 3) % 6) - ((h >>> 7) % 5)}%` }) as CSSProperties;
   const cls = `spine ${colourOf(game)} t${level ?? thickness(game)}`;
   const inside = (
     <>
@@ -92,9 +92,17 @@ export function Spine({ game, right, level, still = false }: { game: Game; right
 }
 
 /** Une boîte debout sur l'étagère. */
-export function Upright({ game }: { game: Game }) {
+export function Upright({ game, lentTo }: { game: Game; lentTo?: string }) {
+  const height = 196 + (hashOf(game.name) % 5) * 9;
+  // Prêtée : il reste sa place vide, au nom de la personne qui l'a.
+  if (lentTo)
+    return (
+      <Link to={`/jeu/${game.id}`} className={`upright gone t${thickness(game)}`} style={{ height }} aria-label={`${game.name}, chez ${lentTo}`} title={`${game.name}, chez ${lentTo}`}>
+        <b>chez {lentTo}</b>
+      </Link>
+    );
   return (
-    <Link to={`/jeu/${game.id}`} className={`upright ${colourOf(game)} t${thickness(game)}`} style={{ height: 196 + (hashOf(game.name) % 5) * 9 }} title={game.name}>
+    <Link to={`/jeu/${game.id}`} className={`upright ${colourOf(game)} t${thickness(game)}`} style={{ height }} title={game.name}>
       {/* Un long nom s'écrit plus petit, pour tenir en entier sur la tranche quand c'est possible. */}
       <b style={{ fontSize: `min(1em, ${Math.max(17, Math.round(392 / game.name.length))}px)` }}>{game.name}</b>
     </Link>
@@ -102,15 +110,32 @@ export function Upright({ game }: { game: Game }) {
 }
 export const uprightWidth = (g: Game) => [38, 46, 58, 74][thickness(g)];
 
-/** La correspondance, sur une piste de score de dix cases. */
-export function Score({ value }: { value: number }) {
+const PAWNS = COLOURS.filter((c) => c !== 'blanc');
+/** Un joueur : un pion de bois, toujours de la même couleur pour le même prénom. */
+export function Pawn({ name, size = 54 }: { name: string; size?: number }) {
   return (
-    <div className="score" role="img" aria-label={`Convient à ${value} %`}>
-      <b>{value} %</b>
-      <Track value={value} max={100} />
+    <svg className={`pawn boite b-${PAWNS[(hashOf(name) >>> 5) % PAWNS.length]}`} width={size * 0.74} height={size} viewBox="0 0 40 54" aria-hidden>
+      <path d="M20 2a11 11 0 0 1 7 19.500c3 2 4 3 4 5H27c0 8 4 13 7 17H6c3-4 7-9 7-17H9c0-2 1-3 4-5A11 11 0 0 1 20 2z" />
+      <path className="foot" d="M5 43h30a3 3 0 0 1 3 3v8H2v-8a3 3 0 0 1 3-3z" />
+    </svg>
+  );
+}
+/** Les joueurs autour de la table, debout sur leur planche. Celui qu'on désigne avance. */
+export function Pawns({ names, pick }: { names: string[]; pick?: string }) {
+  return (
+    <div className="pawns">
+      {names.map((n, i) => (
+        <div key={n + i} className={n === pick ? 'on' : ''}>
+          <span className="stand">
+            <Pawn name={n} size={78} />
+          </span>
+          {n}
+        </div>
+      ))}
     </div>
   );
 }
+
 export function Track({ value, max, cells = 10 }: { value: number; max: number; cells?: number }) {
   const on = value > 0 ? Math.max(1, Math.round((value / max) * cells)) : 0;
   return (
@@ -145,23 +170,6 @@ export function GameCard({ game }: { game: Game }) {
         {ownImage(game.image) && <b className="side-name">{game.name}</b>}
         <span className="facts">{facts(game)}</span>
       </span>
-    </Link>
-  );
-}
-
-export function GameRow({ game, right }: { game: Game; right?: ReactNode }) {
-  const c = classify(game);
-  return (
-    <Link to={`/jeu/${game.id}`} className="list-row">
-      <Cover game={game} />
-      <div style={{ minWidth: 0 }}>
-        <b className="name">{game.name}</b>
-        <div className="facts faint">
-          {facts(game)}
-          <span>{c.families.slice(0, 2).map((f) => FAMILY_LABEL[f]).join(', ')}</span>
-        </div>
-      </div>
-      {right}
     </Link>
   );
 }

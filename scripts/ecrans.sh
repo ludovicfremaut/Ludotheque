@@ -16,7 +16,7 @@ controle() { # nom, puis les options d'ecrans.mts
 }
 controle vide --suivre "$u/" & vide=$!
 controle pleine --suivre --session ecrans/etat.json "$u/" & pleine=$!
-controle recherche --session ecrans/etat.json "$u/#/collection?recherche=introuvable" "$u/confidentialite.html" "$u/assistance.html" & recherche=$!
+controle recherche --session ecrans/etat.json "$u/#/collection?recherche=introuvable" "$u/#/tirage?avec=tournoi" "$u/#/tirage?avec=premier" "$u/confidentialite.html" "$u/assistance.html" & recherche=$!
 rate=0
 for nom in vide pleine recherche; do
   wait "${!nom}" || rate=1

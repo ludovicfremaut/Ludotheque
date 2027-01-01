@@ -44,9 +44,12 @@ function PhoneMenu() {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
+  const drawer = useRef<HTMLElement>(null);
+  const plus = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    drawer.current?.querySelector('a')?.focus({ preventScroll: true });
+    const close = (e: KeyboardEvent) => e.key === 'Escape' && (setOpen(false), plus.current?.focus());
     addEventListener('keydown', close);
     return () => removeEventListener('keydown', close);
   }, [open]);
@@ -55,7 +58,7 @@ function PhoneMenu() {
       {open && (
         <>
           <div className="veil" onClick={() => setOpen(false)} />
-          <nav className="drawer" id="menu-plus" aria-label="Autres pages" onClick={() => setOpen(false)}>
+          <nav ref={drawer} className="drawer" id="menu-plus" aria-label="Autres pages" onClick={() => setOpen(false)}>
             {IN_DRAWER.map((n) => (
               <Entry key={n.to} n={n} className="navlink" />
             ))}
@@ -66,7 +69,7 @@ function PhoneMenu() {
         {IN_BAR.map((n) => (
           <Entry key={n.to} n={n} className="tab" />
         ))}
-        <button type="button" className={`tab ${open || IN_DRAWER.some((n) => n.to === pathname) ? 'active' : ''}`} aria-expanded={open} aria-controls="menu-plus" onClick={() => setOpen(!open)}>
+        <button ref={plus} type="button" className={`tab ${open || IN_DRAWER.some((n) => n.to === pathname) ? 'active' : ''}`} aria-expanded={open} aria-controls="menu-plus" onClick={() => setOpen(!open)}>
           <span className="case">
             <Icon n={open ? 'fermer' : 'plus'} />
           </span>

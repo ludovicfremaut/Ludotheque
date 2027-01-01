@@ -9,7 +9,7 @@ timeout 60 sh -c 'until curl -sf http://localhost:4174/ >/dev/null; do sleep 1; 
 u=http://localhost:4174
 rm -rf ecrans docs/captures && mkdir -p ecrans docs/captures
 node scripts/collection-essai.mjs $u/ etat-captures.json
-node scripts/ecrans.mts --session etat-captures.json --sortie ecrans $u/ $u/#/{collection,tirage,ce-soir,compagnon,ajouter,envies,prets,statistiques,reglages,jeu/splendor} "$u/#/collection?recherche=introuvable" $u/{confidentialite,assistance}.html || true &
+node scripts/ecrans.mts --session etat-captures.json --sortie ecrans $u/ $u/#/{collection,tirage,ce-soir,compagnon,ajouter,envies,prets,statistiques,reglages,jeu/splendor} "$u/#/collection?recherche=introuvable" "$u/#/tirage?avec=tournoi" "$u/#/tirage?avec=premier" $u/{confidentialite,assistance}.html || true &
 node scripts/ecrans.mts --sortie ecrans/vide $u/ || true &
 wait %2 %3
 for l in 390 820 1440; do

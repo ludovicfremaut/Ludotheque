@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { collectionStats, exportCsv, lastMonths, localDay, plural } from '../core';
+import { classify, collectionStats, exportCsv, hashOf, lastMonths, localDay, plural, type Family } from '../core';
 import { download } from '../services/image';
 import { store, useStore, type State } from '../services/store';
 import { isNative, PRIVACY_URL, SUPPORT_URL } from '../services/native';
 import AiSettings from '../ui/AiSettings';
-import { ask, Cover, Empty, GameCard, GameRow, PageHead, toast, Track } from '../ui/components';
+import { ask, colourOf, Cover, Empty, GameCard, PageHead, Pawn, Pawns, Spine, toast, Upright, uprightWidth } from '../ui/components';
 import { Icon } from '../ui/Icon';
-import { Pager, Shelf, useIsMobile, usePaged } from '../ui/paging';
+import { Pager, Rack, Shelf, useIsMobile, usePaged } from '../ui/paging';
 
 export function Wishlist() {
   const all = useStore((s) => s.games);
@@ -56,30 +56,41 @@ export function Loans() {
   const active = loans.filter((l) => !l.returnedAt);
   const past = loans.filter((l) => l.returnedAt);
   const history = usePaged('prets', past, 10);
+  const shelf = games.filter((x) => x.status === 'owned').sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   const g = (id: string) => games.find((x) => x.id === id);
   return (
     <>
       <PageHead title="Prêts">Qui a emprunté quoi, et depuis quand. Touchez « Rendu » quand la boîte revient.</PageHead>
       <div className="page">
       {active.length ? (
-        <div className="sheet lines" style={{ gap: 0 }}>
-          {active.map((l) => {
-            const game = g(l.gameId);
-            if (!game) return null;
-            const days = Math.floor((Date.now() - new Date(l.since).getTime()) / 86_400_000);
-            return (
-              <div key={l.id} className="loan">
-                <GameRow game={game} />
-                <p>
-                  Chez <b>{l.borrower}</b>, {days < 1 ? 'depuis aujourd’hui' : `depuis ${plural(days, 'jour')}`}
-                </p>
-                <button className="btn sm" onClick={() => (store.giveBack(l.id), toast('Retour enregistré'))}>
-                  <Icon n="rendu" size={18} /> Rendu
-                </button>
-              </div>
-            );
-          })}
-        </div>
+        <>
+          <section className="loans">
+            {active.map((l) => {
+              const game = g(l.gameId);
+              if (!game) return null;
+              const days = Math.floor((Date.now() - new Date(l.since).getTime()) / 86_400_000);
+              return (
+                <div key={l.id} className="loan">
+                  <Spine game={game} right="" />
+                  <Pawn name={l.borrower} size={62} />
+                  <p>
+                    Chez <b>{l.borrower}</b>, {days < 1 ? 'depuis aujourd’hui' : `depuis ${plural(days, 'jour')}`}
+                  </p>
+                  <button className="btn" onClick={() => (store.giveBack(l.id), toast('Retour enregistré'))}>
+                    <Icon n="rendu" size={18} /> Rendu
+                  </button>
+                </div>
+              );
+            })}
+          </section>
+          <section>
+            <div className="section-head">
+              <h2>Les places vides</h2>
+              <span>Une boîte prêtée laisse sa place sur l’étagère, au nom de qui l’a.</span>
+            </div>
+            <Rack id="places-vides" rows={3} items={shelf} width={uprightWidth} render={(x) => <Upright key={x.id} game={x} lentTo={active.find((l) => l.gameId === x.id)?.borrower} />} />
+          </section>
+        </>
       ) : (
         <Empty title="Toutes vos boîtes sont à la maison">
           <p>Quand un ami repart avec un jeu, ouvrez sa fiche et touchez « Prêter ».</p>
@@ -91,17 +102,16 @@ export function Loans() {
       {past.length > 0 && (
         <section className="sheet">
           <h2>Déjà revenus</h2>
-          <table className="table">
-            <tbody>
-              {history.slice.map((l) => (
-                <tr key={l.id}>
-                  <td>{g(l.gameId)?.name}</td>
-                  <td className="faint">{l.borrower}</td>
-                  <td className="faint">rendu le {new Date(l.returnedAt!).toLocaleDateString('fr-FR')}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <ul className="returned">
+            {history.slice.map((l) => (
+              <li key={l.id}>
+                <Pawn name={l.borrower} size={34} />
+                <span>
+                  <b>{g(l.gameId)?.name}</b>, rendu par {l.borrower} le {new Date(l.returnedAt!).toLocaleDateString('fr-FR')}
+                </span>
+              </li>
+            ))}
+          </ul>
           <Pager compact page={history.page} pages={history.pages} onChange={history.setPage} />
         </section>
       )}
@@ -114,7 +124,7 @@ export function Stats() {
   const games = useStore((s) => s.games);
   const plays = useStore((s) => s.plays);
   const s = collectionStats(games, plays);
-  const maxFam = Math.max(1, ...s.families.map((f) => f.count));
+  const owned = games.filter((g) => g.status === 'owned');
   const months = new Map<string, number>();
   for (const p of plays) {
     const k = localDay(new Date(p.date)).slice(0, 7);
@@ -128,7 +138,7 @@ export function Stats() {
 
   return (
     <>
-      <PageHead title="Statistiques">Ce que vous jouez vraiment : vos parties par mois, vos champions, et les boîtes jamais ouvertes.</PageHead>
+      <PageHead title="Statistiques">Ce que vous jouez vraiment : vos parties par mois, vos champions, et les boîtes sans partie notée.</PageHead>
       <div className="page">
       <div className="stats">
         <div>
@@ -148,7 +158,7 @@ export function Stats() {
           <span>de la collection jouée</span>
         </div>
       </div>
-      <div className="cols">
+      <div className="masonry">
         <section className="sheet">
           <h2>Parties par mois</h2>
           <div className="months">
@@ -167,13 +177,21 @@ export function Stats() {
         <section className="sheet">
           <h2>Vos types de jeux</h2>
           {s.families.length ? (
-            s.families.map((f) => (
-              <div key={f.key} className="family">
-                <span>{f.label}</span>
-                <Track value={f.count} max={maxFam} />
-                <b>{f.count}</b>
-              </div>
-            ))
+            s.families.map((f) => {
+              const boxes = owned.filter((x) => classify(x).families.includes(f.key as Family));
+              return (
+                <div key={f.key} className="family">
+                  <span>{f.label}</span>
+                  {/* La barre est faite des boîtes elles-mêmes, debout, à leur couleur. */}
+                  <span className="mini-rack" aria-hidden>
+                    {boxes.slice(0, 40).map((x) => (
+                      <i key={x.id} className={colourOf(x)} style={{ height: 20 + (hashOf(x.name) % 4) * 3 }} />
+                    ))}
+                  </span>
+                  <b>{f.count}</b>
+                </div>
+              );
+            })
           ) : (
             <p>Chaque jeu ajouté est classé tout seul : coopératif, ambiance, stratégie…</p>
           )}
@@ -181,31 +199,35 @@ export function Stats() {
         <section className="sheet">
           <h2>Les plus joués</h2>
           {s.topPlayed.length ? (
-            s.topPlayed.map(({ game, count }) => <GameRow key={game.id} game={game} right={<b className="name">{count} fois</b>} />)
+            <div className="pile">
+              {s.topPlayed.map(({ game, count }) => (
+                <Spine key={game.id} game={game} right={`${count} fois`} />
+              ))}
+              <div className="plank" />
+            </div>
           ) : (
             <p className="faint">Notez vos parties pour voir apparaître le podium.</p>
           )}
         </section>
         <section className="sheet">
-          <h2>Champions</h2>
+          <h2>Qui gagne</h2>
+          {s.champions.length > 0 && <p className="faint">Le nombre de victoires, sous chaque pion.</p>}
           {s.champions.length ? (
-            <table className="table">
-              <tbody>
-                {s.champions.map(([name, n], i) => (
-                  <tr key={name}>
-                    <td>{i === 0 ? <Icon n="champion" /> : i + 1}</td>
-                    <td>{name}</td>
-                    <td className="faint">{plural(n, 'victoire')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="podium">
+              {s.champions.slice(0, 5).map(([name, n]) => (
+                <div key={name}>
+                  <Pawn name={name} size={64} />
+                  <i style={{ height: 14 + Math.round((n / s.champions[0][1]) * 76) }}>{n}</i>
+                  <span>{name}</span>
+                </div>
+              ))}
+            </div>
           ) : (
             <p className="faint">Indiquez le gagnant de vos parties.</p>
           )}
           {s.neverPlayed.length > 0 && (
             <>
-              <h3>{plural(s.neverPlayed.length, 'boîte jamais ouverte', 'boîtes jamais ouvertes')}</h3>
+              <h3>{plural(s.neverPlayed.length, 'boîte sans partie notée', 'boîtes sans partie notée')}</h3>
               <Shelf id="jamais-joues" min={110}>
                 {s.neverPlayed.map((g) => (
                   <Link key={g.id} to={`/jeu/${g.id}`} style={{ textDecoration: 'none' }}>
@@ -228,6 +250,7 @@ export function Settings() {
   const state = useStore((s) => s);
   const [name, setName] = useState(settings.playerName);
   const file = useRef<HTMLInputElement>(null);
+  const around = [...new Set([settings.playerName, ...settings.friends].filter(Boolean))].slice(0, 8);
 
   const save = (name: string, content: string, type: string) => download(name, content, type).catch(() => toast('Export impossible, réessayez'));
 
@@ -235,21 +258,23 @@ export function Settings() {
     <>
       <PageHead title="Réglages">Votre prénom, l’IA de Gobelune, et la copie de sécurité de votre collection.</PageHead>
       <div className="page">
-      <div className="cols">
+      <div className="masonry">
       <section className="sheet">
         <h2>Autour de la table</h2>
+        {around.length > 0 && <Pawns names={around} />}
         <label className="field">
           Votre prénom
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => store.updateSettings({ playerName: name })} />
         </label>
         <label className="field">
-          Partenaires de jeu habituels (séparés par des virgules)
+          Ceux qui jouent avec vous, séparés par des virgules
           <input className="input" defaultValue={settings.friends.join(', ')} onBlur={(e) => store.updateSettings({ friends: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
         </label>
       </section>
       <AiSettings />
       <section className="sheet">
         <h2>Copie de sécurité</h2>
+        {state.games.length > 0 && <p className="numbers">{plural(state.games.length, 'boîte')} et {plural(state.plays.length, 'partie')} à garder</p>}
         <p className="note">{isNative ? 'Vos données sont sur cet appareil et suivent sa sauvegarde automatique (iCloud ou Google) si elle est activée. Exportez-les de temps en temps.' : 'Vos données sont stockées uniquement sur cet appareil. Exportez-les régulièrement.'}</p>
         <div className="row">
           <button className="btn soft" onClick={() => save(`ludotheque-${localDay()}.csv`, exportCsv(state.games), 'text/csv;charset=utf-8')}>

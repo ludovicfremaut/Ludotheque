@@ -7,7 +7,7 @@ Seule référence pour l'apparence. Une couleur absente d'ici n'entre pas dans l
 
 | Rôle | Couleur | Sur quel fond, et contraste |
 |---|---|---|
-| Couvercle : le haut de chaque page, la scène de l'accueil et du tirage | jaune `#F6C21C` | encre dessus, 10,7 |
+| Couvercle : le haut de chaque page, la scène de l'accueil | jaune `#F6C21C` | encre dessus, 10,7 |
 | Fond | carton gris `#E7E6E1` | encre dessus, 13,9 |
 | Feuille : formulaires, listes | blanc `#FFFFFF` | encre dessus, 17,4 |
 | Texte | encre `#1B1A17` ; second plan `#57544C` | 6 au moins sur le carton |
@@ -29,6 +29,14 @@ La couleur d'une boîte vient du nom du jeu : elle ne change jamais. Aucun jaune
 - **820** : menu à gauche, étroit. La question à côté de la pile. Les réglages au-dessus des résultats.
 - **1440** : menu à gauche. Les réglages restent à gauche des résultats ; la fiche met la boîte à côté de ses informations. Le contenu va jusqu'à 1 320 pixels.
 
+**Ce que dit une boîte.** Les mêmes dessins partout, et chacun porte une information :
+- couchée : son épaisseur est la durée (sauf dans le tirage, où les boîtes défilent à hauteur égale) ; dans « Ce soir on joue », plus elle avance, mieux elle convient ;
+- debout : l'étagère de la personne. Prêtée, il reste sa place vide en pointillé, au nom de qui l'a ;
+- de face : sa fiche. Dans le formulaire, elle se dessine pendant qu'on tape ;
+- en petit : une boîte par jeu dans les barres des statistiques, une par partie dans les mois.
+
+**Les joueurs sont des pions** de bois, une couleur par prénom : premier joueur, emprunteur, gagnant.
+
 **Le menu** est une piste de jeu : des cases reliées par un trait, la case rouge est celle où l'on est. Ses entrées, les mêmes aux trois largeurs : Accueil, Collection, Tirage au sort, Ce soir on joue, Gobelune, Ajouter un jeu, Liste d'envies, Prêts, Statistiques, Réglages. Au téléphone : Accueil, Collection, Tirage au sort et Gobelune restent visibles ; les autres s'ouvrent par le bouton « Plus ».
 
 **Formes et mouvement.**
@@ -46,12 +54,13 @@ La couleur d'une boîte vient du nom du jeu : elle ne change jamais. Aucun jaune
 | `/collection` | Collection | Tous vos jeux. Cherchez un nom ou filtrez, puis touchez une boîte pour ouvrir sa fiche. | Ajouter un jeu |
 | `/jeu/azul` | Le nom du jeu | Sa fiche : ce qu'il faut pour y jouer, vos parties, et à qui il est prêté. | Noter une partie |
 | `/tirage` | Tirage au sort | Réglez la soirée, puis lancez : le dé choisit un jeu parmi ceux qui conviennent. | Lancer le tirage |
+| `/tirage?avec=tournoi`, `/tirage?avec=premier` | Tirage au sort, onglets Tournoi et Qui commence ? | Vos jeux s'affrontent deux par deux, ou l'app désigne le premier joueur. | Lancer le tournoi, Désigner le premier joueur |
 | `/ce-soir` | Ce soir on joue | Décrivez la soirée : vos jeux sont classés du plus au moins adapté, avec la raison. | La première boîte |
 | `/compagnon` | Gobelune | Demandez un conseil à Gobelune, votre compagnon de table, ou découvrez un jeu que vous n'avez pas. | Envoyer |
 | `/ajouter` | Ajouter un jeu | Tapez un nom, scannez le code-barres, photographiez la boîte ou importez un fichier. | Selon la façon choisie |
 | `/envies` | Liste d'envies | Les jeux que vous voulez ou que vous attendez. Ouvrez-en un pour dire que vous l'avez. | Trouver une idée |
 | `/prets` | Prêts | Qui a emprunté quoi, et depuis quand. Touchez « Rendu » quand la boîte revient. | Rendu |
-| `/statistiques` | Statistiques | Ce que vous jouez vraiment : vos parties par mois, vos champions, et les boîtes jamais ouvertes. | |
+| `/statistiques` | Statistiques | Ce que vous jouez vraiment : vos parties par mois, vos champions, et les boîtes sans partie notée. | |
 | `/reglages` | Réglages | Votre prénom, l'IA de Gobelune, et la copie de sécurité de votre collection. | |
 
 **Captures de référence.** `docs/captures/`, une par page et par largeur.

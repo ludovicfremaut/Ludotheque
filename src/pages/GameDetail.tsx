@@ -2,15 +2,17 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { buyLinks, classify, DURATION_LABEL, FAMILY_LABEL, durationLabel, fold, localDay, playersLabel, plural, WEIGHT_LABEL } from '../core';
 import { store, useStore } from '../services/store';
-import { ask, Cover, Empty, Modal, PageHead, toast } from '../ui/components';
+import { ask, Cover, Empty, Modal, PageHead, Pawn, toast, Upright, uprightWidth } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import GameForm from '../ui/GameForm';
-import { Pager, usePaged } from '../ui/paging';
+import { Pager, Rack, usePaged } from '../ui/paging';
 
 export default function GameDetail() {
   const { id } = useParams();
   const nav = useNavigate();
   const game = useStore((s) => s.games.find((g) => g.id === id));
+  const all = useStore((s) => s.games);
+  const loans = useStore((s) => s.loans);
   const allPlays = useStore((s) => s.plays);
   const plays = allPlays.filter((p) => p.gameId === id).sort((a, b) => b.date.localeCompare(a.date));
   const history = usePaged(`parties:${id}`, plays, 8);
@@ -40,6 +42,7 @@ export default function GameDetail() {
   const c = classify(game);
   // Types, catégories et mécaniques se recoupent souvent : chaque mot une seule fois.
   const words = [...new Map([...c.families.map((f) => FAMILY_LABEL[f]), ...game.categories, ...game.mechanics].map((w) => [fold(w), w])).values()].slice(0, 12);
+  const near = all.filter((x) => x.status === 'owned' && c.families[0] && classify(x).families.includes(c.families[0])).sort((a, b) => (a.id === id ? -1 : b.id === id ? 1 : a.name.localeCompare(b.name, 'fr')));
   const wins = new Map<string, number>();
   plays.forEach((p) => p.winner && wins.set(p.winner, (wins.get(p.winner) ?? 0) + 1));
 
@@ -166,7 +169,7 @@ export default function GameDetail() {
                     <td className="faint">{p.players.join(', ')}</td>
                     <td>{p.winner && (
                         <>
-                          <Icon n="champion" size={17} /> {p.winner}
+                          <Pawn name={p.winner} size={28} /> {p.winner}
                         </>
                       )}</td>
                     <td>
@@ -200,6 +203,16 @@ export default function GameDetail() {
           </div>
         </section>
       </div>
+
+      {near.length > 1 && (
+        <section>
+          <div className="section-head">
+            <h2>À côté, sur l’étagère</h2>
+            <span>{near.length > 2 ? 'Vos autres boîtes' : 'Votre autre boîte'} du même type : {FAMILY_LABEL[c.families[0]].toLowerCase()}.</span>
+          </div>
+          <Rack id={`voisines:${game.id}`} rows={1} items={near} width={uprightWidth} render={(x) => <Upright key={x.id} game={x} lentTo={loans.find((l) => l.gameId === x.id && !l.returnedAt)?.borrower} />} />
+        </section>
+      )}
 
       <Modal open={editing} onClose={() => setEditing(false)} title="Modifier le jeu">
         <GameForm
