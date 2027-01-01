@@ -887,8 +887,8 @@ a.spine:hover {
 @container (max-width: 330px) {
   /* Pile étroite : le nom et la durée, que l'épaisseur annonce déjà. */
   .spine .facts > :nth-last-child(2) { display: none; }
-  .spine.t2 b { font-size: 1.4rem; }
-  .spine.t3 b { font-size: 1.6rem; }
+  .spine.t2 b { font-size: 1.25rem; }
+  .spine.t3 b { font-size: 1.35rem; }
 }
 
 /* L'étagère : des boîtes debout sur une planche. */
