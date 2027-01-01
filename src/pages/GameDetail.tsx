@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { buyLinks, classify, DURATION_LABEL, durationLabel, localDay, playersLabel, plural, WEIGHT_LABEL } from '../core';
+import { buyLinks, classify, DURATION_LABEL, FAMILY_LABEL, durationLabel, fold, localDay, playersLabel, plural, WEIGHT_LABEL } from '../core';
 import { store, useStore } from '../services/store';
-import { ask, Cover, Empty, FamilyTags, Modal, toast } from '../ui/components';
+import { ask, Cover, Empty, Modal, PageHead, toast } from '../ui/components';
+import { Icon } from '../ui/Icon';
 import GameForm from '../ui/GameForm';
 import { Pager, usePaged } from '../ui/paging';
 
@@ -25,68 +26,89 @@ export default function GameDetail() {
 
   if (!game)
     return (
-      <Empty icon="🕳️" title="Ce jeu n’existe pas (ou plus)">
-        <Link to="/collection" className="btn">
-          Retour à la collection
-        </Link>
-      </Empty>
+      <>
+        <PageHead title="Jeu introuvable">Cette fiche n’existe pas, ou le jeu a été supprimé de votre collection.</PageHead>
+        <div className="page">
+          <Empty title="Il n’y a pas de boîte à cet endroit">
+            <Link to="/collection" className="btn">
+              Revenir à la collection
+            </Link>
+          </Empty>
+        </div>
+      </>
     );
   const c = classify(game);
+  // Types, catégories et mécaniques se recoupent souvent : chaque mot une seule fois.
+  const words = [...new Map([...c.families.map((f) => FAMILY_LABEL[f]), ...game.categories, ...game.mechanics].map((w) => [fold(w), w])).values()].slice(0, 12);
   const wins = new Map<string, number>();
   plays.forEach((p) => p.winner && wins.set(p.winner, (wins.get(p.winner) ?? 0) + 1));
 
   return (
-    <div className="stack" style={{ gap: 24 }}>
-      <button className="btn ghost sm" style={{ width: 'fit-content' }} onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/collection'))}>
-        ← Retour
-      </button>
-      <section className="detail-head">
-        <div style={{ position: 'relative' }}>
-          <Cover game={game} />
-        </div>
-        <div className="stack">
+    <>
+      <PageHead
+        title={game.name}
+        action={
+          <button className="btn back" onClick={() => (window.history.state?.idx > 0 ? nav(-1) : nav('/collection'))}>
+            <Icon n="retour" /> Retour
+          </button>
+        }
+      >
+        Sa fiche : ce qu’il faut pour y jouer, vos parties, et à qui il est prêté.
+      </PageHead>
+      <div className="page">
+      <section className="detail">
+        <Cover game={game} />
+        <div className="stack" style={{ gap: 22 }}>
           <div className="row" style={{ gap: 8 }}>
-            {game.status === 'wishlist' && <span className="tag violet">💜 Liste d’envies</span>}
-            {game.status === 'preordered' && <span className="tag teal">📦 Précommandé</span>}
-            {game.status === 'sold' && <span className="tag">Vendu / donné</span>}
-            {game.location && <span className="tag">📍 {game.location}</span>}
-            {loan && <span className="tag amber">🤝 Prêté à {loan.borrower}</span>}
+            {loan && <span className="tag now">Prêté à {loan.borrower}</span>}
+            {game.status === 'wishlist' && <span className="tag now">Dans vos envies</span>}
+            {game.status === 'preordered' && <span className="tag now">Précommandé</span>}
+            {game.status === 'sold' && <span className="tag now">Vendu ou donné</span>}
+            {game.location && (
+              <span className="tag">
+                <Icon n="lieu" size={16} /> {game.location}
+              </span>
+            )}
             {game.year && <span className="tag">{game.year}</span>}
             {game.publisher && <span className="tag">{game.publisher}</span>}
+            {words.map((w) => (
+              <span key={w} className="tag">
+                {w}
+              </span>
+            ))}
           </div>
-          <h1>{game.name}</h1>
-          <FamilyTags game={game} max={6} />
-          {game.description && <p className="muted">{game.description}</p>}
+          {game.description && <p>{game.description}</p>}
           <div className="kv">
             <div>
+              <Icon n="joueurs" />
               <b>{playersLabel(game.minPlayers, game.maxPlayers)}</b>
-              <span>joueurs{game.bestPlayers ? ` · idéal ${game.bestPlayers}` : ''}</span>
+              <span>joueurs{game.bestPlayers ? `, idéal à ${game.bestPlayers}` : ''}</span>
             </div>
             <div>
+              <Icon n="duree" />
               <b>{durationLabel(game.minDuration, game.maxDuration)}</b>
-              <span>{DURATION_LABEL[c.duration].split(' · ')[0]}</span>
+              <span>{DURATION_LABEL[c.duration].split(' · ')[0].toLowerCase()}</span>
             </div>
             <div>
-              <b>{game.age ? `${game.age}+` : '—'}</b>
-              <span>âge</span>
+              <Icon n="age" />
+              <b>{game.age ? `${game.age} ans` : 'Inconnu'}</b>
+              <span>âge conseillé</span>
             </div>
             <div>
+              <Icon n="niveau" />
               <b>{WEIGHT_LABEL[c.weight]}</b>
-              <span>complexité {game.complexity?.toFixed(1) ?? ''}</span>
+              <span>difficulté{game.complexity ? ` ${game.complexity.toFixed(1)} sur 5` : ''}</span>
             </div>
             <div>
-              <b>{game.myRating?.toFixed(1) ?? '—'}</b>
+              <Icon n="note" />
+              <b>{game.myRating ? `${game.myRating.toFixed(1)} sur 10` : 'Pas encore'}</b>
               <span>ma note</span>
-            </div>
-            <div>
-              <b>{plays.length}</b>
-              <span>{plays.length > 1 ? 'parties' : 'partie'}</span>
             </div>
           </div>
           <div className="row">
             {game.status === 'owned' && (
               <button className="btn primary" onClick={() => (setDate(localDay()), setLogging(true))}>
-                ✍️ Noter une partie
+                <Icon n="noter" /> Noter une partie
               </button>
             )}
             {(game.status === 'wishlist' || game.status === 'preordered') && (
@@ -97,27 +119,27 @@ export default function GameDetail() {
                   toast('Bienvenue sur l’étagère !');
                 }}
               >
-                {game.status === 'preordered' ? '📦 Je l’ai reçu' : '✅ Je l’ai acheté'}
+                <Icon n="colis" /> {game.status === 'preordered' ? 'Je l’ai reçu' : 'Je l’ai acheté'}
               </button>
             )}
             {game.status === 'owned' &&
               (loan ? (
                 <button className="btn" onClick={() => (store.giveBack(loan.id), toast('Retour enregistré'))}>
-                  ↩️ Rendu
+                  <Icon n="rendu" /> Rendu
                 </button>
               ) : (
-                <button className="btn" onClick={() => setLending(true)}>
-                  🤝 Prêter
+                <button className="btn soft" onClick={() => setLending(true)}>
+                  <Icon n="prets" /> Prêter
                 </button>
               ))}
-            <button className="btn" onClick={() => store.patchGame(game.id, { favorite: !game.favorite })}>
-              {game.favorite ? '💜 Coup de cœur' : '🤍 Coup de cœur'}
+            <button className="btn soft" aria-pressed={!!game.favorite} onClick={() => store.patchGame(game.id, { favorite: !game.favorite })}>
+              <Icon n="envies" fill={game.favorite} /> Coup de cœur
             </button>
-            <button className="btn" onClick={() => setEditing(true)}>
-              ✏️ Modifier
+            <button className="btn soft" onClick={() => setEditing(true)}>
+              <Icon n="modifier" /> Modifier
             </button>
             <button
-              className="btn danger"
+              className="btn soft danger"
               onClick={async () => {
                 if (await ask(`Supprimer « ${game.name} » et son historique ?`)) {
                   store.removeGame(game.id);
@@ -126,15 +148,15 @@ export default function GameDetail() {
                 }
               }}
             >
-              🗑
+              <Icon n="supprimer" /> Supprimer
             </button>
           </div>
         </div>
       </section>
 
-      <div className="grid-2">
-        <section className="glass card stack">
-          <h3>Historique des parties</h3>
+      <div className="cols">
+        <section className="sheet">
+          <h2>{plays.length ? plural(plays.length, 'partie') : 'Vos parties'}</h2>
           {plays.length ? (
             <table className="table">
               <tbody>
@@ -142,10 +164,14 @@ export default function GameDetail() {
                   <tr key={p.id}>
                     <td>{new Date(p.date).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}</td>
                     <td className="faint">{p.players.join(', ')}</td>
-                    <td>{p.winner ? `🏆 ${p.winner}` : ''}</td>
+                    <td>{p.winner && (
+                        <>
+                          <Icon n="champion" size={17} /> {p.winner}
+                        </>
+                      )}</td>
                     <td>
                       <button className="btn ghost sm" aria-label="Supprimer la partie" onClick={() => store.removePlay(p.id)}>
-                        ✕
+                        <Icon n="fermer" />
                       </button>
                     </td>
                   </tr>
@@ -153,34 +179,25 @@ export default function GameDetail() {
               </tbody>
             </table>
           ) : (
-            <p className="faint">Pas encore de partie enregistrée.</p>
+            <p className="faint">Aucune pour l’instant. Après une partie, touchez « Noter une partie » : la date, les joueurs et le gagnant s’afficheront ici.</p>
           )}
           <Pager compact page={history.page} pages={history.pages} onChange={history.setPage} />
           {wins.size > 0 && (
             <p className="faint">
-              Champion : 🏆 {[...wins.entries()].sort((a, b) => b[1] - a[1])[0][0]} ({plural([...wins.entries()].sort((a, b) => b[1] - a[1])[0][1], 'victoire')})
+              Champion : {[...wins.entries()].sort((a, b) => b[1] - a[1])[0][0]} ({plural([...wins.entries()].sort((a, b) => b[1] - a[1])[0][1], 'victoire')})
             </p>
           )}
         </section>
-        <section className="glass card stack">
-          <h3>{game.status === 'owned' ? 'Extensions, réassort, cadeau' : 'Où l’acheter'}</h3>
-          <div className="stack" style={{ gap: 8 }}>
-            {buyLinks(game.name).map((l, i) => (
-              <a key={l.shop} href={l.url} target="_blank" rel="noopener noreferrer" className={`btn ${i === 0 ? 'primary' : ''}`} style={{ justifyContent: 'space-between' }}>
-                <span>{l.shop}</span>
-                <span>↗</span>
+        <section className="sheet">
+          <h2>{game.status === 'owned' ? 'L’offrir ou trouver ses extensions' : 'Où l’acheter'}</h2>
+          <p className="faint">Chaque lien ouvre la recherche de « {game.name} » dans la boutique.</p>
+          <div className="row">
+            {buyLinks(game.name).map((l) => (
+              <a key={l.shop} href={l.url} target="_blank" rel="noopener noreferrer" className="btn soft">
+                {l.shop} <Icon n="dehors" size={18} />
               </a>
             ))}
           </div>
-          {(game.mechanics.length > 0 || game.categories.length > 0) && (
-            <div className="row" style={{ gap: 6 }}>
-              {[...game.categories, ...game.mechanics].map((t) => (
-                <span key={t} className="tag">
-                  {t}
-                </span>
-              ))}
-            </div>
-          )}
         </section>
       </div>
 
@@ -204,7 +221,7 @@ export default function GameDetail() {
             setLogging(false);
             setPlayers('');
             setWinner('');
-            toast('Partie enregistrée 🎉');
+            toast('Partie enregistrée');
           }}
         >
           <label className="field">
@@ -255,6 +272,7 @@ export default function GameDetail() {
           </button>
         </form>
       </Modal>
-    </div>
+      </div>
+    </>
   );
 }

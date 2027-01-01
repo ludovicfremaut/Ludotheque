@@ -13,3 +13,7 @@ worker/.wrangler/
 /captures/
 /build-ios/
 /build/
+
+# Contrôle des écrans
+/ecrans/
+/etat*.json

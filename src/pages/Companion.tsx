@@ -7,7 +7,8 @@ import { useCatalog } from '../services/catalog';
 import { reportAnswer, SERVICE_URL, type ChatMessage } from '../services/online';
 import { useSession } from '../services/session';
 import { store, useStore } from '../services/store';
-import { ask, Cover, MiniMarkdown, toast } from '../ui/components';
+import { ask, Cover, MiniMarkdown, PageHead, toast } from '../ui/components';
+import { Gobelin, Icon } from '../ui/Icon';
 import { emptyGame } from '../ui/GameForm';
 import { Pager, usePaged } from '../ui/paging';
 
@@ -21,7 +22,7 @@ function offlineAnswer(q: string, all: Game[], plays: Play[], loans: Loan[], cat
       return 'Demandez-moi par exemple :\n• « un jeu coop pour 3 en 45 minutes »\n• « surprends-moi, on est deux »\n• « quels jeux ressortir ? »\n• « quel jeu découvrir ? »\n• « mes stats »';
     case 'random': {
       const g = draw(games, criteria, 'equitable', plays);
-      return g ? `🎲 Le hasard a choisi **${g.name}** ${criteria.players ? `(parfait à ${criteria.players})` : ''}. Bonne partie !` : 'Aucun jeu ne correspond, même le hasard sèche. Élargissez un peu ?';
+      return g ? `Le hasard a choisi **${g.name}** ${criteria.players ? `(parfait à ${criteria.players})` : ''}. Bonne partie !` : 'Aucun jeu ne correspond, même le hasard sèche. Élargissez un peu ?';
     }
     case 'forgotten': {
       const list = owned
@@ -32,7 +33,7 @@ function offlineAnswer(q: string, all: Game[], plays: Play[], loans: Loan[], cat
     }
     case 'stats': {
       const s = collectionStats(all, plays);
-      return `📚 ${plural(s.owned, 'jeu', 'jeux')}, ${plural(s.plays, 'partie')}, environ ${s.hours} h de jeu.\n${s.topPlayed[0] ? `Le plus joué : **${s.topPlayed[0].game.name}** (${s.topPlayed[0].count} fois).\n` : ''}${s.champions[0] ? `Champion·ne toutes catégories : 🏆 ${s.champions[0][0]} (${plural(s.champions[0][1], 'victoire')}).` : ''}`;
+      return `${plural(s.owned, 'jeu', 'jeux')}, ${plural(s.plays, 'partie')}, environ ${s.hours} h de jeu.\n${s.topPlayed[0] ? `Le plus joué : **${s.topPlayed[0].game.name}** (${s.topPlayed[0].count} fois).\n` : ''}${s.champions[0] ? `Champion·ne toutes catégories : ${s.champions[0][0]} (${plural(s.champions[0][1], 'victoire')}).` : ''}`;
     }
     case 'news': {
       const list = catalog ? ideas(catalog, all, 4) : [];
@@ -43,7 +44,7 @@ function offlineAnswer(q: string, all: Game[], plays: Play[], loans: Loan[], cat
       const res = suggest(games, criteria, plays, 3);
       if (!res.length) return `Je ne trouve rien pour ${describeCriteria(criteria) || 'ces critères'}. Essayez avec un peu plus de temps ?`;
       const c = describeCriteria(criteria);
-      return `${c ? `Pour ${c}, ` : ''}je vous propose :\n${res.map((s, i) => `${['🥇', '🥈', '🥉'][i]} **${s.game.name}** (${s.score}%) : ${s.reasons.slice(0, 2).join(', ').toLowerCase()}`).join('\n')}`;
+      return `${c ? `Pour ${c}, ` : ''}je vous propose :\n${res.map((s, i) => `${i + 1}. **${s.game.name}** (${s.score}%) : ${s.reasons.slice(0, 2).join(', ').toLowerCase()}`).join('\n')}`;
     }
   }
 }
@@ -55,7 +56,7 @@ export default function Companion() {
   const endpoint = SERVICE_URL;
   const { engine } = useAi();
   const [messages, setMessages] = useSession<ChatMessage[]>('compagnon:messages', [
-    { role: 'assistant', content: 'Bonsoir, je suis **Gobelune** 🔮, votre compagnon de table. Dites-moi combien vous êtes, le temps dont vous disposez, ou demandez-moi un jeu à découvrir.' },
+    { role: 'assistant', content: 'Bonsoir, je suis **Gobelune**, votre compagnon de table. Dites-moi combien vous êtes, le temps dont vous disposez, ou demandez-moi un jeu à découvrir.' },
   ]);
   const [input, setInput] = useState('');
   const [busy, setBusy] = useSession('compagnon:attente', false);
@@ -110,28 +111,24 @@ export default function Companion() {
   const wish = (n: CatalogGame) => {
     if (!n.minPlayers || !n.minDuration) return void nav('/ajouter', { state: { wish: n } });
     store.upsertGame({ ...emptyGame(sheetOf(n)), id: `${n.id}-${uid().slice(0, 4)}`, status: 'wishlist' });
-    toast(`${n.name} ajouté à vos envies 💜`);
+    toast(`${n.name} ajouté à vos envies`);
   };
 
   return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div className="row" style={{ flexWrap: 'nowrap' }}>
-        <div className="avatar">🔮</div>
-        <div>
-          <span className="eyebrow">{{ own: 'Votre IA', phone: 'IA de votre téléphone · privée', server: 'IA connectée', none: 'Compagnon de table' }[engine]}</span>
-          <h1>Gobelune</h1>
-        </div>
-      </div>
-
-      <div className="grid-2" style={{ alignItems: 'start', gridTemplateColumns: 'repeat(auto-fit, minmax(min(320px, 100%), 1fr))' }}>
-        <section className="glass card stack">
+    <>
+      <PageHead title="Gobelune" action={<Gobelin size={96} className="host" />}>
+        Demandez un conseil à Gobelune, votre compagnon de table, ou découvrez un jeu que vous n’avez pas.
+      </PageHead>
+      <div className="page">
+      <div className="cols talk">
+        <section className="sheet">
           <div className="chat" aria-live="polite">
             {messages.map((m, i) => (
               <div key={i} className={`bubble ${m.role === 'user' ? 'me' : 'bot'}`}>
                 <MiniMarkdown text={m.content} />
                 {m.ai && endpoint && (
                   <button className="report" onClick={() => void flag(i)}>
-                    ⚑ Signaler
+                    <Icon n="signaler" size={16} /> Signaler
                   </button>
                 )}
               </div>
@@ -166,38 +163,27 @@ export default function Companion() {
             </button>
           </form>
           <p className="faint">
-            {engine === 'none' ? 'Gobelune répond sans IA.' : 'Gobelune est une intelligence artificielle : elle peut se tromper.'} <Link to="/reglages">Choisir l’IA</Link>
+            <span className="engine">{{ own: 'Votre IA', phone: 'IA de votre téléphone, privée', server: 'IA connectée', none: 'Sans IA' }[engine]}</span>. {engine === 'none' ? 'Gobelune répond avec le moteur de l’app.' : 'Gobelune est une intelligence artificielle : elle peut se tromper.'} <Link to="/reglages">Choisir l’IA</Link>
           </p>
         </section>
 
         <section className="stack" ref={newsTop} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
-          <div className="section-head" style={{ marginBottom: 0 }}>
-            <div>
-              <span className="eyebrow">Idées</span>
-              <h2>À découvrir</h2>
-            </div>
-          </div>
-          <p className="faint">Des jeux récents que vous n’avez pas, les plus proches de votre collection d’abord.</p>
+          <h2>À découvrir</h2>
+          <p>Des jeux récents que vous n’avez pas, les plus proches de votre collection d’abord.</p>
           {slice.map((n) => (
-            <article key={n.id} className="glass release">
+            <article key={n.id} className="release">
               <Cover game={n} />
-              <div className="stack" style={{ gap: 6, minWidth: 0 }}>
-                <div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'start' }}>
-                  <h3 style={{ minWidth: 0 }}>{n.name}</h3>
-                  <span className="tag teal">{n.year}</span>
-                </div>
-                <span className="faint">
-                  👥 {playersLabel(n.minPlayers!, n.maxPlayers!)}
-                  {n.minDuration ? ` · ⏱ ${durationLabel(n.minDuration, n.maxDuration!)}` : ''}
-                  {n.age ? ` · ${n.age}+` : ''}
-                  {n.categories.length ? ` · ${n.categories.slice(0, 2).join(', ')}` : ''}
-                </span>
+              <div className="stack" style={{ gap: 7, minWidth: 0 }}>
+                <h3>{n.name}</h3>
+                <p className="faint">
+                  {[n.year, `${playersLabel(n.minPlayers!, n.maxPlayers!)} joueurs`, n.minDuration && durationLabel(n.minDuration, n.maxDuration!), n.age && `dès ${n.age} ans`, ...n.categories.slice(0, 2)].filter(Boolean).join(', ')}
+                </p>
                 <div className="row" style={{ gap: 8 }}>
-                  <a className="btn primary sm" href={buyLinks(n.name)[0].url} target="_blank" rel="noopener noreferrer">
-                    Philibert ↗
+                  <a className="btn soft sm" href={buyLinks(n.name)[0].url} target="_blank" rel="noopener noreferrer">
+                    Philibert <Icon n="dehors" size={17} />
                   </a>
-                  <button className="btn sm" onClick={() => wish(n)}>
-                    💜 Envie
+                  <button className="btn soft sm" onClick={() => wish(n)}>
+                    <Icon n="envies" size={17} /> Je le veux
                   </button>
                 </div>
               </div>
@@ -206,6 +192,7 @@ export default function Companion() {
           <Pager page={page} pages={pages} onChange={(p) => (setPage(p), newsTop.current?.scrollIntoView({ block: 'start' }))} label="Pages d’idées" />
         </section>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

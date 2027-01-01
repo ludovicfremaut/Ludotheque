@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { ownImage, slugify, uid, type Game } from '../core';
 import { fileToCover } from '../services/image';
 import { toast } from './components';
+import { Icon } from './Icon';
 
 const list = (s: string) =>
   s
@@ -49,8 +50,8 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
       }}
     >
       <div className="row" style={{ alignItems: 'start', flexWrap: 'nowrap' }}>
-        <button type="button" className="drop" style={{ width: 120, flex: 'none', padding: photo ? 0 : 20, overflow: 'hidden' }} onClick={() => file.current?.click()} aria-label="Changer la jaquette">
-          {photo ? <img src={photo} alt="" style={{ aspectRatio: '1', objectFit: 'cover' }} /> : <span className="faint">📷 Jaquette</span>}
+        <button type="button" className="drop" style={{ width: 120, flex: 'none', padding: photo ? 0 : 20, overflow: 'hidden' }} onClick={() => file.current?.click()} aria-label="Photo du jeu">
+          {photo ? <img src={photo} alt="" style={{ aspectRatio: '1', objectFit: 'cover' }} /> : <span><Icon n="photo" /> Photo</span>}
         </button>
         <input
           ref={file}
@@ -73,22 +74,22 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
             Nom du jeu *
             <input className="input" required value={g.name} onChange={(e) => set('name', e.target.value)} placeholder="ex. Azul" />
           </label>
-          <div className="form-grid">
-            <label className="field">
-              Statut
-              <select className="select" value={g.status} onChange={(e) => set('status', e.target.value as Game['status'])}>
-                <option value="owned">Dans ma ludothèque</option>
-                <option value="wishlist">Liste d’envies</option>
-                <option value="preordered">Précommandé</option>
-                <option value="sold">Vendu / donné</option>
-              </select>
-            </label>
-            <label className="field">
-              Année
-              <input className="input" type="number" value={g.year ?? ''} onChange={(e) => set('year', n(e.target.value))} />
-            </label>
-          </div>
         </div>
+      </div>
+      <div className="form-grid two">
+        <label className="field">
+          Statut
+          <select className="select" value={g.status} onChange={(e) => set('status', e.target.value as Game['status'])}>
+            <option value="owned">Dans ma ludothèque</option>
+            <option value="wishlist">Liste d’envies</option>
+            <option value="preordered">Précommandé</option>
+            <option value="sold">Vendu / donné</option>
+          </select>
+        </label>
+        <label className="field">
+          Année
+          <input className="input" type="number" value={g.year ?? ''} onChange={(e) => set('year', n(e.target.value))} />
+        </label>
       </div>
       <div className="form-grid">
         <label className="field">
@@ -104,16 +105,16 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
           <input className="input" type="number" min={1} value={g.bestPlayers ?? ''} onChange={(e) => set('bestPlayers', n(e.target.value))} />
         </label>
         <label className="field">
+          Âge min
+          <input className="input" type="number" min={2} value={g.age ?? ''} onChange={(e) => set('age', n(e.target.value))} />
+        </label>
+        <label className="field">
           Durée min (min) *
           <input className="input" type="number" min={1} required value={g.minDuration || ''} onChange={(e) => set('minDuration', Number(e.target.value))} />
         </label>
         <label className="field">
-          Durée max (min), si différente
+          Durée max (min)
           <input className="input" type="number" min={1} value={g.maxDuration || ''} onChange={(e) => set('maxDuration', Number(e.target.value))} />
-        </label>
-        <label className="field">
-          Âge min
-          <input className="input" type="number" min={2} value={g.age ?? ''} onChange={(e) => set('age', n(e.target.value))} />
         </label>
         <label className="field">
           Complexité (1-5)
@@ -124,9 +125,9 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
           <input className="input" type="number" step="0.5" min={0} max={10} value={g.myRating ?? ''} onChange={(e) => set('myRating', n(e.target.value))} />
         </label>
       </div>
-      <div className="form-grid">
+      <div className="form-grid wide">
         <label className="field">
-          Catégories (séparées par des virgules)
+          Catégories, séparées par des virgules
           <input className="input" value={cats} onChange={(e) => setCats(e.target.value)} placeholder="Coopératif, Fantastique" />
         </label>
         <label className="field">
@@ -150,8 +151,8 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
         Description / notes
         <textarea className="textarea" value={g.description ?? ''} onChange={(e) => set('description', e.target.value || undefined)} />
       </label>
-      <label className="row" style={{ gap: 8 }}>
-        <input type="checkbox" checked={!!g.favorite} onChange={(e) => set('favorite', e.target.checked)} /> 💜 Coup de cœur
+      <label className="check">
+        <input type="checkbox" checked={!!g.favorite} onChange={(e) => set('favorite', e.target.checked)} /> Coup de cœur
       </label>
       <button className="btn primary big" type="submit">
         {submitLabel}

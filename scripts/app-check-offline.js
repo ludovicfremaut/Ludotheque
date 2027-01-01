@@ -70,7 +70,7 @@ ok('tirage au sort');
 await companion('un jeu pour 3 en 45 minutes', /je vous propose/);
 ok('réponse de Gobelune');
 
-for (const [page, text] of [['ce-soir', /./], ['stats', /parties?/i], ['collection', /Mille Bornes/], ['reglages', /L’IA de Gobelune/]]) {
+for (const [page, text] of [['ce-soir', /./], ['statistiques', /parties?/i], ['collection', /Mille Bornes/], ['reglages', /L’IA de Gobelune/]]) {
   go(page);
   await until(`l'écran ${page}`, () => has(text));
 }

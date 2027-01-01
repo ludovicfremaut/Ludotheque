@@ -5,11 +5,11 @@ const config: CapacitorConfig = {
   appId: 'fr.letempsdunsite.ludotheque',
   appName: 'Ludothèque',
   webDir: 'dist',
-  backgroundColor: '#070b1d',
+  backgroundColor: '#e7e6e1',
   ios: { contentInset: 'never' },
   plugins: {
-    SystemBars: { style: 'DARK', initialViewportFitValueHint: 'cover' },
-    SplashScreen: { launchShowDuration: 400, backgroundColor: '#070b1d' },
+    SystemBars: { style: 'LIGHT', initialViewportFitValueHint: 'cover' },
+    SplashScreen: { launchShowDuration: 400, backgroundColor: '#f6c21c' },
   },
 };
 

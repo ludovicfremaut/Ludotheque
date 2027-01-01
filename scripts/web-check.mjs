@@ -18,8 +18,9 @@ const ALLOWED = /^(localhost|world\.openproductsfacts\.org|ludotheque-lumo\.frem
 /** Nom tapé, et nom du catalogue quand il diffère. */
 const FULL = { Catane: 'Les Colons de Catane' };
 const TEN = ['Catane', 'Dixit', 'Azul', 'Dobble', '7 Wonders', 'Carcassonne', 'Kingdomino', 'Skyjo', 'Uno', 'Monopoly'];
-const SCREENS = ['', 'tirage', 'ce-soir', 'collection', 'ajouter', 'prets', 'envies', 'stats', 'compagnon', 'reglages', 'plus'];
+const SCREENS = ['', 'tirage', 'ce-soir', 'collection', 'ajouter', 'prets', 'envies', 'statistiques', 'compagnon', 'reglages', 'stats', 'plus'] // les deux dernières : adresses d'avant la 3.0;
 
+const { version } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
 
 /** Sert un dossier, que l'on peut remplacer par un autre à la même adresse, comme une mise en ligne. */
@@ -161,8 +162,9 @@ async function update() {
     await page.goto(`${site.url}#/reglages`);
     await page.reload();
     await page.waitForTimeout(1500);
-    if (await page.getByText('Gobelune').count()) break;
+    if (await page.getByText(`Ludothèque ${version}`).count()) break;
   }
+  assert.ok(await page.getByText(`Ludothèque ${version}`).count(), 'la nouvelle version ne s’est pas installée');
   hosts.clear(); // l'ancienne version chargeait des jaquettes chez des tiers ; on ne juge que la nouvelle
   await page.reload();
   for (const s of SCREENS) {

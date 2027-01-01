@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { atHome, candidates, classify, draw, DRAW_MODES, durationLabel, FAMILY_LABEL, minutesLabel, playersLabel, plural, reel, type Criteria, type DrawMode, type Family, type Game } from '../core';
+import { atHome, candidates, draw, DRAW_MODES, durationLabel, minutesLabel, playersLabel, plural, reel, type Criteria, type DrawMode, type Family, type Game } from '../core';
 import { useSession } from '../services/session';
 import { store, useStore } from '../services/store';
-import { Confetti, Cover, Empty, FamilyTags, Segment, Stepper, toast } from '../ui/components';
+import { Confetti, Cover, Empty, FamilyTags, PageHead, Segment, Spine, Stepper, toast } from '../ui/components';
+import { Die, Icon } from '../ui/Icon';
 import { Dropdown, FamilyPicker } from '../ui/paging';
 
 const TIMES = [15, 30, 45, 60, 90, 120, 0];
-const STEP = 218;
+/** Hauteur d'une boîte qui défile, et de la fenêtre où elle passe. */
+const STEP = 60;
+const WINDOW = 294;
+const at = (i: number) => WINDOW / 2 - 28 - i * STEP;
 
 export default function Draw() {
   const all = useStore((s) => s.games);
@@ -37,6 +41,9 @@ export default function Draw() {
   const criteria: Criteria = { players, time: time || undefined, youngest: youngest || undefined, families: fams.length ? fams : undefined };
   const pool = useMemo(() => candidates(games, criteria, mode, plays, vetoed), [games, plays, players, time, youngest, fams, mode, vetoed]); // eslint-disable-line
 
+  /** La pile au repos, avant le premier lancer. */
+  const waiting = Array.from({ length: 8 }, (_, i) => pool[i % pool.length]).filter(Boolean);
+
   const roll = () => {
     const w = draw(games, criteria, mode, plays, vetoed);
     if (!w) return toast('Aucun jeu ne correspond : élargissez les critères');
@@ -49,11 +56,11 @@ export default function Draw() {
     setRolling(true);
     setAnimating(false);
     setItems(seq);
-    setOffset(-(STEP / 2 - 9));
+    setOffset(at(1));
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         setAnimating(true);
-        setOffset(-(target * STEP + STEP / 2 - 9));
+        setOffset(at(target));
       }),
     );
     clearTimeout(timer.current);
@@ -62,7 +69,6 @@ export default function Draw() {
       setRolling(false);
       setBurst((b) => b + 1);
       navigator.vibrate?.(60);
-      setTimeout(() => document.getElementById('winner')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 80);
     }, 3700);
   };
 
@@ -75,123 +81,110 @@ export default function Draw() {
 
   if (!all.some((g) => g.status === 'owned'))
     return (
-      <Empty icon="🎲" title="Le dé attend des jeux">
-        <p className="faint">Ajoutez quelques jeux (ou chargez la démo depuis l’accueil) pour lancer le tirage.</p>
-        <Link to="/ajouter" className="btn primary">
-          Ajouter des jeux
-        </Link>
-      </Empty>
+      <>
+        <PageHead title="Tirage au sort">Réglez la soirée, puis lancez : le dé choisit un jeu parmi ceux qui conviennent.</PageHead>
+        <div className="page">
+          <Empty title="Le dé attend des boîtes">
+            <p>Ajoutez au moins un jeu à votre collection pour pouvoir tirer au sort.</p>
+            <Link to="/ajouter" className="btn primary">
+              Ajouter un jeu
+            </Link>
+          </Empty>
+        </div>
+      </>
     );
 
   return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div className="row between">
-        <div>
-          <span className="eyebrow">La fonction star</span>
-          <h1>Tirage au sort</h1>
-        </div>
-        <Segment
-          value={tab}
-          onChange={(t) => (setTab(t), setBurst(0))}
-          options={[
-            { value: 'tirage', label: '🎰 Machine' },
-            { value: 'tournoi', label: '⚔️ Tournoi' },
-            { value: 'premier', label: '👆 1er joueur' },
-          ]}
-        />
-      </div>
+    <>
+      <PageHead
+        title="Tirage au sort"
+        action={
+          <Segment
+            value={tab}
+            onChange={(t) => (setTab(t), setBurst(0))}
+            options={[
+              { value: 'tirage', label: 'Le dé' },
+              { value: 'tournoi', label: 'Tournoi' },
+              { value: 'premier', label: 'Qui commence ?' },
+            ]}
+          />
+        }
+      >
+        {tab === 'tirage' ? 'Réglez la soirée, puis lancez : le dé choisit un jeu parmi ceux qui conviennent.' : tab === 'tournoi' ? 'Vos jeux s’affrontent deux par deux : touchez celui qui vous tente, jusqu’au dernier.' : 'Écrivez les prénoms autour de la table : l’app désigne le premier joueur.'}
+      </PageHead>
+      <div className="page">
 
       {tab === 'tirage' && (
-        <>
-          <section className="glass draw-stage">
+        <div className="draw">
+          <section className="scene">
             <Confetti burst={burst} />
-            {items.length ? (
-              <div className="reel" aria-live="polite">
-                <div
-                  className="reel-track"
-                  style={{
-                    transform: `translateX(${offset}px)`,
-                    transition: animating ? 'transform 3.6s cubic-bezier(.12,.75,.12,1)' : 'none',
-                  }}
-                >
-                  {items.map((g, i) => (
-                    <div className="reel-item" key={i}>
-                      <Cover game={g} />
-                      <p>{g.name}</p>
-                    </div>
-                  ))}
+            {winner ? (
+              <div id="winner" className="winner">
+                <Cover game={winner} />
+                <div className="stack">
+                  <p>Le dé a parlé. Ce soir, vous jouez à</p>
+                  <h2>{winner.name}</h2>
+                  <p>
+                    {playersLabel(winner.minPlayers, winner.maxPlayers)} joueurs, {durationLabel(winner.minDuration, winner.maxDuration)}
+                  </p>
+                  <FamilyTags game={winner} max={3} />
+                  <div className="row">
+                    <button
+                      className="btn primary"
+                      disabled={played}
+                      onClick={() => {
+                        setPlayed(true);
+                        store.addPlay({ gameId: winner.id, date: new Date().toISOString(), players: present });
+                        toast('Partie notée. Bon jeu !');
+                      }}
+                    >
+                      <Icon n="ok" /> {played ? 'Partie notée' : 'On y joue'}
+                    </button>
+                    <button className="btn" onClick={roll}>
+                      <Icon n="relancer" /> Relancer
+                    </button>
+                    <button
+                      className="btn soft"
+                      onClick={() => {
+                        setVetoed((v) => [...v, winner.id]);
+                        setWinner(null);
+                        setItems([]);
+                        toast(`${winner.name} est mis de côté pour ce soir`);
+                      }}
+                    >
+                      <Icon n="veto" /> Pas celui-là
+                    </button>
+                    <Link to={`/jeu/${winner.id}`} className="btn ghost">
+                      Voir sa fiche
+                    </Link>
+                  </div>
                 </div>
               </div>
             ) : (
-              <div className="stack" style={{ alignItems: 'center', padding: '20px 0' }}>
-                <h2>Laissez le hasard choisir</h2>
-                <p className="faint">Réglez la soirée ci-dessous, puis lancez le dé.</p>
-              </div>
-            )}
-            <div className="stack" style={{ alignItems: 'center', marginTop: 18 }}>
-              <button className={`dice-btn ${rolling ? 'rolling' : ''}`} onClick={roll} aria-label="Lancer le tirage" disabled={!pool.length || rolling}>
-                🎲
-              </button>
-              <p className="faint">
-                <b style={{ color: 'var(--ink)' }}>{pool.length}</b> jeu{pool.length > 1 ? 'x' : ''} dans le chapeau · {DRAW_MODES[mode].hint}
-                {lent > 0 && ` · ${plural(lent, 'jeu prêté mis de côté', 'jeux prêtés mis de côté')}`}
-              </p>
-            </div>
-            {winner && (
-              <div id="winner" className="glass card winner stack" style={{ marginTop: 20, textAlign: 'left', background: 'rgba(0,0,0,.25)' }}>
-                <div className="row" style={{ flexWrap: 'nowrap', alignItems: 'start' }}>
-                  <div style={{ width: 110, flex: 'none' }}>
-                    <Cover game={winner} />
-                  </div>
-                  <div className="stack" style={{ gap: 6 }}>
-                    <span className="eyebrow" style={{ color: 'var(--amber)' }}>
-                      Le dé a parlé
-                    </span>
-                    <h2>{winner.name}</h2>
-                    <span className="faint">
-                      👥 {playersLabel(winner.minPlayers, winner.maxPlayers)} · ⏱ {durationLabel(winner.minDuration, winner.maxDuration)}
-                    </span>
-                    <FamilyTags game={winner} max={3} />
+              <>
+                <div className="reel" aria-hidden={!rolling}>
+                  <div className="reel-track" style={{ transform: `translateY(${items.length ? offset : at(2)}px)`, transition: animating ? 'transform 3.6s cubic-bezier(.12,.75,.12,1)' : 'none' }}>
+                    {(items.length ? items : waiting).map((g, i) => (
+                      <Spine key={i} game={g} level={1} still />
+                    ))}
                   </div>
                 </div>
-                <div className="row">
-                  <button
-                    className="btn primary"
-                    disabled={played}
-                    onClick={() => {
-                      setPlayed(true);
-                      store.addPlay({ gameId: winner.id, date: new Date().toISOString(), players: present });
-                      toast('Partie lancée ! Bon jeu 🎉');
-                    }}
-                  >
-                    {played ? '✅ Partie notée' : '✅ On y joue !'}
-                  </button>
-                  <button className="btn" onClick={roll}>
-                    🔁 Relancer
-                  </button>
-                  <button
-                    className="btn"
-                    onClick={() => {
-                      setVetoed((v) => [...v, winner.id]);
-                      setWinner(null);
-                      toast(`${winner.name} est retiré du chapeau`);
-                    }}
-                  >
-                    🙅 Veto
-                  </button>
-                  <Link to={`/jeu/${winner.id}`} className="btn ghost">
-                    Voir la fiche →
-                  </Link>
-                </div>
-              </div>
+                <button className={`die-btn ${rolling ? 'rolling' : ''}`} onClick={roll} disabled={!pool.length || rolling}>
+                  <Die size={104} />
+                  {rolling ? 'Le dé roule' : 'Lancer le tirage'}
+                </button>
+                <p style={{ textAlign: 'center' }}>
+                  <b>{plural(pool.length, 'jeu', 'jeux')}</b> en lice. {DRAW_MODES[mode].hint}.{lent > 0 && ` ${plural(lent, 'jeu prêté est mis', 'jeux prêtés sont mis')} de côté.`}
+                </p>
+              </>
             )}
           </section>
 
-          <section className="glass card stack">
-            <h3>La soirée</h3>
+          <section className="sheet">
+            <h2>La soirée</h2>
             {friends.length > 0 && (
               <div className="stack" style={{ gap: 8 }}>
-                <span className="faint">Qui est là ? (règle le nombre de joueurs)</span>
+                <span>Qui est là ? Le nombre de joueurs suit.</span>
                 <div className="row" style={{ gap: 6 }}>
                   {friends.map((f) => (
                     <button key={f} className={`chip ${present.includes(f) ? 'on' : ''}`} onClick={() => togglePresent(f)}>
@@ -211,21 +204,22 @@ export default function Draw() {
                 <Stepper label="Âge du plus jeune" value={youngest} onChange={setYoungest} min={0} max={18} format={(n) => (n ? `${n} an${n > 1 ? 's' : ''}` : 'Adultes')} />
               </div>
               <Dropdown label="Temps disponible" value={time} onChange={setTime} options={TIMES.map((t) => ({ value: t, label: t ? minutesLabel(t) : 'Illimité' }))} />
-              <Dropdown<DrawMode> label="Mode de tirage" value={mode} onChange={setMode} options={(Object.keys(DRAW_MODES) as DrawMode[]).map((m) => ({ value: m, label: `${DRAW_MODES[m].emoji} ${DRAW_MODES[m].label}` }))} />
+              <Dropdown<DrawMode> label="Mode de tirage" value={mode} onChange={setMode} options={(Object.keys(DRAW_MODES) as DrawMode[]).map((m) => ({ value: m, label: DRAW_MODES[m].label }))} />
               <FamilyPicker label="Envie de…" value={fams} onChange={setFams} />
             </div>
             {vetoed.length > 0 && (
               <button className="btn sm" style={{ width: 'fit-content' }} onClick={() => setVetoed([])}>
-                Remettre {plural(vetoed.length, 'jeu écarté', 'jeux écartés')} dans le chapeau
+                Remettre {plural(vetoed.length, 'jeu écarté', 'jeux écartés')} dans le tirage
               </button>
             )}
           </section>
-        </>
+        </div>
       )}
 
       {tab === 'tournoi' && <Tournament pool={pool} onWin={() => setBurst((b) => b + 1)} burst={burst} />}
       {tab === 'premier' && <FirstPlayer friends={present.length ? present : friends} />}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -259,41 +253,43 @@ function Tournament({ pool, onWin, burst }: { pool: Game[]; onWin: () => void; b
 
   const [a, b] = round;
   return (
-    <section className="glass draw-stage stack">
+    <section className="scene" style={{ alignItems: 'start' }}>
       <Confetti burst={champion ? burst : 0} />
-      <h2>⚔️ Tournoi de jeux</h2>
-      <p className="faint">Jusqu’à 8 jeux tirés au sort s’affrontent en duels. Tapez celui qui vous tente le plus, jusqu’au champion de la soirée.</p>
       {champion ? (
-        <div className="winner stack" style={{ alignItems: 'center' }}>
-          <div style={{ width: 200 }}>
-            <Cover game={champion} />
-          </div>
-          <h2>🏆 {champion.name}</h2>
-          <div className="row" style={{ justifyContent: 'center' }}>
-            <Link to={`/jeu/${champion.id}`} className="btn primary">
-              Voir la fiche
-            </Link>
-            <button className="btn" onClick={start}>
-              Nouveau tournoi
-            </button>
+        <div className="winner">
+          <Cover game={champion} />
+          <div className="stack">
+            <p>Le champion de la soirée</p>
+            <h2>{champion.name}</h2>
+            <div className="row">
+              <Link to={`/jeu/${champion.id}`} className="btn primary">
+                Voir sa fiche
+              </Link>
+              <button className="btn" onClick={start}>
+                Nouveau tournoi
+              </button>
+            </div>
           </div>
         </div>
       ) : a && b ? (
-        <div className="row" style={{ justifyContent: 'center', gap: 20, flexWrap: 'nowrap' }}>
-          {[a, b].map((g, i) => (
-            <button key={g.id + i} className="gcard" style={{ border: 0, background: 'transparent', cursor: 'pointer', width: 'min(220px, 42vw)' }} onClick={() => choose(g)}>
-              <Cover game={g} />
-              <span className="title">{g.name}</span>
-              <span className="faint" style={{ fontSize: '.8rem' }}>
-                {classify(g).families.slice(0, 2).map((f) => FAMILY_LABEL[f]).join(' · ')}
-              </span>
-            </button>
-          ))}
-        </div>
+        <>
+          <h2>Lequel vous tente le plus ?</h2>
+          <div className="duel">
+            {[a, b].map((g, i) => (
+              <button key={g.id + i} className="gcard" onClick={() => choose(g)} aria-label={`Choisir ${g.name}`}>
+                <Cover game={g} />
+              </button>
+            ))}
+          </div>
+        </>
       ) : (
-        <button className="btn primary big" style={{ margin: '0 auto' }} onClick={start} disabled={pool.length < 2}>
-          Lancer le tournoi ({Math.min(8, pool.length)} jeux)
-        </button>
+        <>
+          <h2>{pool.length < 2 ? 'Il faut au moins deux jeux en lice' : `${Math.min(8, pool.length)} jeux, un seul champion`}</h2>
+          <p>{pool.length < 2 ? 'Élargissez les réglages de la soirée, dans « Le dé ».' : 'Ils sont tirés parmi ceux qui conviennent à la soirée réglée dans « Le dé ».'}</p>
+          <button className="btn primary big" onClick={start} disabled={pool.length < 2}>
+            Lancer le tournoi
+          </button>
+        </>
       )}
     </section>
   );
@@ -319,12 +315,14 @@ function FirstPlayer({ friends }: { friends: string[] }) {
     }, 90);
   };
   return (
-    <section className="glass draw-stage stack" style={{ alignItems: 'center' }}>
-      <h2>👆 Qui commence ?</h2>
-      <input className="input" style={{ maxWidth: 480 }} value={names} onChange={(e) => setNames(e.target.value)} placeholder="Camille, Max, Léa…" />
-      <div style={{ fontFamily: 'var(--serif)', fontSize: 'clamp(2.4rem, 8vw, 4.5rem)', minHeight: '1.3em' }} className={spin ? '' : 'winner'} key={spin ? 'spin' : pick}>
-        {pick || '…'}
-      </div>
+    <section className="scene" style={{ alignItems: 'start' }}>
+      <label className="field" style={{ width: 'min(520px, 100%)' }}>
+        Les joueurs, séparés par des virgules
+        <input className="input" value={names} onChange={(e) => setNames(e.target.value)} placeholder="Camille, Max, Léa" />
+      </label>
+      <p className="first-name" aria-live="polite">
+        {pick}
+      </p>
       <button className="btn primary big" onClick={go} disabled={spin}>
         Désigner le premier joueur
       </button>

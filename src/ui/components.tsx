@@ -1,21 +1,43 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { classify, durationLabel, FAMILY_EMOJI, FAMILY_LABEL, hueOf, initials, ownImage, playersLabel, type Game } from '../core';
+import { classify, durationLabel, FAMILY_LABEL, hashOf, ownImage, playersLabel, type Game } from '../core';
 import { PRIVACY_URL } from '../services/native';
 import { useStore } from '../services/store';
+import { Gobelin, Icon } from './Icon';
 import { Vignette } from './Vignette';
 
-export function Orbs() {
+type Named = Partial<Game> & { name: string };
+const COLOURS = ['rouge', 'bleu', 'vert', 'orange', 'blanc', 'encre', 'bordeaux', 'canard'];
+const colourOf = (g: Named) => `boite b-${COLOURS[(hashOf(g.name) >>> 5) % COLOURS.length]}`;
+/** Plus la partie est longue, plus la boîte est épaisse : c'est la règle de toutes les boîtes de l'app. */
+const thickness = (g: Named) => {
+  const t = ((g.minDuration ?? 30) + (g.maxDuration ?? g.minDuration ?? 30)) / 2;
+  return t < 20 ? 0 : t <= 45 ? 1 : t <= 90 ? 2 : 3;
+};
+
+/** Haut de page : le nom, la phrase qui dit à quoi la page sert, et le titre de l'onglet. */
+export function PageHead({ title, tab = title, children, action }: { title: string; tab?: string; children: ReactNode; action?: ReactNode }) {
+  useTab(tab);
   return (
-    <div className="orbs" aria-hidden>
-      <span />
-      <span />
-      <span />
-    </div>
+    <header className="lid">
+      <div className="lid-in">
+        <div>
+          <h1>{title}</h1>
+          <p className="lead">{children}</p>
+        </div>
+        {action}
+      </div>
+    </header>
   );
 }
+export function useTab(name: string) {
+  useEffect(() => {
+    document.title = name ? `${name} · Ludothèque` : 'Ludothèque : on joue à quoi ce soir ?';
+  }, [name]);
+}
 
-export function Cover({ game, className = '' }: { game: Partial<Game> & { name: string }; className?: string }) {
+/** La boîte vue de face : son nom et son dessin, ou la photo prise par la personne. */
+export function Cover({ game, className = '' }: { game: Named; className?: string }) {
   const image = ownImage(game.image);
   const [broken, setBroken] = useState<string>();
   if (image && broken !== image)
@@ -24,63 +46,105 @@ export function Cover({ game, className = '' }: { game: Partial<Game> & { name: 
         <img src={image} alt={game.name} loading="lazy" onError={() => setBroken(image)} />
       </div>
     );
+  const longest = Math.max(...game.name.split(/[\s-]+/).map((w) => w.length));
+  const size = Math.max(9, Math.min(21, 150 / Math.max(longest, 7), 84 / Math.sqrt(game.name.length)));
   return (
-    <div className={`cover gen ${className}`} style={{ '--h': hueOf(game.name) } as CSSProperties} role="img" aria-label={game.name}>
-      <Vignette game={game} initials={initials(game.name)} />
-    </div>
-  );
-}
-
-export function ScoreRing({ value, size = 64, stroke = 6, label }: { value: number; size?: number; stroke?: number; label?: string }) {
-  const [v, setV] = useState(0);
-  useEffect(() => {
-    const t = requestAnimationFrame(() => setV(value));
-    return () => cancelAnimationFrame(t);
-  }, [value]);
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const color = value >= 75 ? 'var(--teal)' : value >= 50 ? 'var(--violet)' : 'var(--amber)';
-  return (
-    <div className="ring" style={{ width: size, height: size }} title={label ?? `${value}% de correspondance`}>
-      <svg width={size} height={size}>
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth={stroke} />
-        <circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c - (c * v) / 100}
-        />
-      </svg>
-      <span className="val" style={{ fontSize: size * 0.3 }}>
-        {value}
+    <div className={`cover drawn ${colourOf(game)} ${className}`} role="img" aria-label={game.name}>
+      <span className="cover-name" style={{ fontSize: `${size}cqw` }}>
+        {game.name}
       </span>
+      <Vignette game={game} />
     </div>
   );
 }
 
-export function GameCard({ game, extra }: { game: Game; extra?: ReactNode }) {
+const facts = (g: Game) => (
+  <>
+    <span>
+      <Icon n="joueurs" size={15} /> {playersLabel(g.minPlayers, g.maxPlayers)}
+    </span>
+    <span>
+      <Icon n="duree" size={15} /> {durationLabel(g.minDuration, g.maxDuration)}
+    </span>
+  </>
+);
+
+/** Une boîte couchée, vue par la tranche : l'élément de la pile. */
+export function Spine({ game, right, level, still = false }: { game: Game; right?: ReactNode; level?: number; still?: boolean }) {
+  const h = hashOf(game.name);
+  const style = { '--dx': `${(h >>> 3) % 6}%`, '--w': `${100 - ((h >>> 3) % 6) - ((h >>> 7) % 5)}%` } as CSSProperties;
+  const cls = `spine ${colourOf(game)} t${level ?? thickness(game)}`;
+  const inside = (
+    <>
+      <b>{game.name}</b>
+      <span className="facts">{right ?? facts(game)}</span>
+    </>
+  );
+  return still ? (
+    <div className={cls} style={style}>
+      {inside}
+    </div>
+  ) : (
+    <Link to={`/jeu/${game.id}`} className={cls} style={style}>
+      {inside}
+    </Link>
+  );
+}
+
+/** Une boîte debout sur l'étagère. */
+export function Upright({ game }: { game: Game }) {
+  return (
+    <Link to={`/jeu/${game.id}`} className={`upright ${colourOf(game)} t${thickness(game)}`} style={{ height: 196 + (hashOf(game.name) % 5) * 9 }} title={game.name}>
+      {/* Un long nom s'écrit plus petit, pour tenir en entier sur la tranche quand c'est possible. */}
+      <b style={{ fontSize: `min(1em, ${Math.max(17, Math.round(392 / game.name.length))}px)` }}>{game.name}</b>
+    </Link>
+  );
+}
+export const uprightWidth = (g: Game) => [38, 46, 58, 74][thickness(g)];
+
+/** La correspondance, sur une piste de score de dix cases. */
+export function Score({ value }: { value: number }) {
+  return (
+    <div className="score" role="img" aria-label={`Convient à ${value} %`}>
+      <b>{value} %</b>
+      <Track value={value} max={100} />
+    </div>
+  );
+}
+export function Track({ value, max, cells = 10 }: { value: number; max: number; cells?: number }) {
+  const on = value > 0 ? Math.max(1, Math.round((value / max) * cells)) : 0;
+  return (
+    <span className="track" aria-hidden>
+      {Array.from({ length: cells }, (_, i) => (
+        <i key={i} className={i < on ? 'on' : ''} />
+      ))}
+    </span>
+  );
+}
+
+const STATUS: Partial<Record<Game['status'], string>> = { wishlist: 'Envie', preordered: 'Précommandé', sold: 'Vendu' };
+export function GameCard({ game }: { game: Game }) {
   const onLoan = useStore((s) => s.loans.some((l) => l.gameId === game.id && !l.returnedAt));
+  const label = onLoan ? 'Prêté' : STATUS[game.status];
   return (
-    <Link to={`/jeu/${game.id}`} className="gcard">
-      <div style={{ position: 'relative' }}>
+    <Link to={`/jeu/${game.id}`} className={`gcard ${colourOf(game)}`}>
+      <span className="face">
         <Cover game={game} />
-        {game.favorite && <span className="badge-fav">💜</span>}
-        {onLoan && <span className="badge-loan">Prêté</span>}
-        {game.status === 'wishlist' && <span className="badge-loan" style={{ background: 'var(--violet)' }}>Envie</span>}
-        {game.status === 'preordered' && <span className="badge-loan" style={{ background: 'var(--teal)' }}>Précommandé</span>}
-        {game.status === 'sold' && <span className="badge-loan" style={{ background: 'var(--ink-2)' }}>Vendu</span>}
-      </div>
-      <span className="title">{game.name}</span>
-      <span className="meta">
-        <span>👥 {playersLabel(game.minPlayers, game.maxPlayers)}</span>
-        <span>⏱ {durationLabel(game.minDuration, game.maxDuration)}</span>
+        {(game.favorite || label) && (
+          <span className="marks">
+            {game.favorite && (
+              <span className="heart" role="img" aria-label="Coup de cœur">
+                <Icon n="envies" size={16} fill />
+              </span>
+            )}
+            {label && <span className="state">{label}</span>}
+          </span>
+        )}
       </span>
-      {extra}
+      <span className="side">
+        {ownImage(game.image) && <b className="side-name">{game.name}</b>}
+        <span className="facts">{facts(game)}</span>
+      </span>
     </Link>
   );
 }
@@ -91,9 +155,10 @@ export function GameRow({ game, right }: { game: Game; right?: ReactNode }) {
     <Link to={`/jeu/${game.id}`} className="list-row">
       <Cover game={game} />
       <div style={{ minWidth: 0 }}>
-        <div style={{ fontWeight: 600 }}>{game.name}</div>
-        <div className="faint">
-          👥 {playersLabel(game.minPlayers, game.maxPlayers)} · ⏱ {durationLabel(game.minDuration, game.maxDuration)} · {c.families.slice(0, 2).map((f) => FAMILY_LABEL[f]).join(', ')}
+        <b className="name">{game.name}</b>
+        <div className="facts faint">
+          {facts(game)}
+          <span>{c.families.slice(0, 2).map((f) => FAMILY_LABEL[f]).join(', ')}</span>
         </div>
       </div>
       {right}
@@ -106,8 +171,8 @@ export function FamilyTags({ game, max = 4 }: { game: Game; max?: number }) {
   return (
     <div className="row" style={{ gap: 6 }}>
       {c.families.slice(0, max).map((f) => (
-        <span key={f} className="tag violet">
-          {FAMILY_EMOJI[f]} {FAMILY_LABEL[f]}
+        <span key={f} className="tag">
+          {FAMILY_LABEL[f]}
         </span>
       ))}
     </div>
@@ -159,12 +224,12 @@ export function Modal({ open, onClose, children, title }: { open: boolean; onClo
   if (!open) return null;
   return (
     <div className="overlay" onPointerDown={(e) => (downOnOverlay.current = e.target === e.currentTarget)} onClick={() => downOnOverlay.current && onClose()}>
-      <div className="glass modal stack" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal>
+      <div className="modal stack" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal>
         {title && (
           <div className="row between">
             <h2>{title}</h2>
-            <button className="btn ghost sm" onClick={onClose} aria-label="Fermer">
-              ✕
+            <button className="btn ghost sm" onClick={onClose}>
+              <Icon n="fermer" /> Fermer
             </button>
           </div>
         )}
@@ -191,7 +256,7 @@ export function Toaster() {
 
 export function Confetti({ burst }: { burst: number }) {
   if (!burst) return null;
-  const colors = ['#a78bfa', '#2dd4bf', '#fbbf24', '#fb7185', '#ffffff'];
+  const colors = ['var(--rouge)', 'var(--bleu)', 'var(--vert)', 'var(--orange)', 'var(--blanc)'];
   return (
     <div className="confetti" key={burst} aria-hidden>
       {Array.from({ length: 60 }, (_, i) => (
@@ -201,12 +266,15 @@ export function Confetti({ burst }: { burst: number }) {
   );
 }
 
-export function Empty({ icon, title, children }: { icon: string; title: string; children?: ReactNode }) {
+/** Étagère vide : Gobelune dit quoi faire. */
+export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="glass empty stack" style={{ alignItems: 'center' }}>
-      <div className="big">{icon}</div>
-      <h3>{title}</h3>
-      {children}
+    <div className="empty">
+      <Gobelin size={92} />
+      <div className="stack">
+        <h2>{title}</h2>
+        {children}
+      </div>
     </div>
   );
 }

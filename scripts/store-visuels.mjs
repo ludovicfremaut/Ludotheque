@@ -8,20 +8,21 @@ import { chromium } from 'playwright-core';
 const root = new URL('..', import.meta.url).pathname;
 const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome' });
 const svg = await readFile(join(root, 'public/icons/icon.svg'), 'utf8');
-const square = svg.replace(' rx="112"', '');
-const bgOnly = square.replace(/<circle cx="392"[\s\S]*?<\/g>\s*<\/g>/, '');
-const artOnly = square.replace(/<rect width="512" height="512"[^>]*>/, '');
+const square = svg.replace(' rx="10.5"', '');
+const bgOnly = square.replace(/<g id="boites">[\s\S]*?<\/g>/, '');
+const artOnly = square.replace(/<rect width="48" height="48"[^>]*>/, '');
+if (square === svg || bgOnly === square || artOnly === square) throw new Error('public/icons/icon.svg a changé de forme : adapter ces trois lignes');
 
 async function draw(html, w, h, file, transparent = false) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
-  await page.setContent(`<style>*{margin:0}body{width:${w}px;height:${h}px;overflow:hidden;${transparent ? '' : 'background:#070b1d;'}}svg{display:block}</style>${html}`);
+  await page.setContent(`<style>*{margin:0}body{width:${w}px;height:${h}px;overflow:hidden;${transparent ? '' : 'background:#f6c21c;'}}svg{display:block}</style>${html}`);
   await page.evaluate(() => document.fonts.ready);
   await mkdir(join(root, file, '..'), { recursive: true });
   await page.screenshot({ path: join(root, file), omitBackground: transparent });
   await page.close();
 }
-const font = (await readFile(join(root, 'node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2'))).toString('base64');
-const face = `@font-face{font-family:F;src:url(data:font/woff2;base64,${font});font-weight:100 900}`;
+const woff = async (path) => (await readFile(join(root, 'public/polices', path))).toString('base64');
+const face = `@font-face{font-family:L;src:url(data:font/woff2;base64,${await woff('londrina-solid-900.woff2')});font-weight:900}`;
 const sized = (s, n) => s.replace('<svg ', `<svg width="${n}" height="${n}" `);
 const centered = (s, n, box) => `<div style="width:${box}px;height:${box}px;display:grid;place-items:center">${sized(s, n)}</div>`;
 
@@ -52,13 +53,14 @@ const server = createServer(async (q, r) => {
 });
 await new Promise((ok) => server.listen(0, ok));
 const url = `http://localhost:${server.address().port}/`;
+// Chaque capture est une boîte de l'étagère : une couleur de DESIGN.md, et son nom en gros.
 const SCREENS = [
-  ['1-accueil', '', 'Toute votre ludothèque,\ndans votre poche'],
-  ['2-tirage', '#/tirage', 'On joue à quoi ?\nLe dé décide'],
-  ['3-ce-soir', '#/ce-soir', 'Le bon jeu selon les\njoueurs et le temps'],
-  ['4-collection', '#/collection', 'Vos jeux, classés\ntout seuls'],
-  ['5-ajouter', '#/ajouter', 'Un nom, un scan, une\nphoto : c’est ajouté'],
-  ['6-stats', '#/stats', 'Parties, champions,\nprêts : tout est suivi'],
+  ['1-accueil', '', 'Vos jeux, prêts\npour ce soir', '#c12d1a', '#fff'],
+  ['2-tirage', '#/tirage', 'Le dé sort\nune boîte', '#1d5a9e', '#fff'],
+  ['3-ce-soir', '#/ce-soir', 'Le bon jeu selon\nqui est là', '#1f6b45', '#fff'],
+  ['4-collection', '#/collection', 'Toutes vos boîtes,\nrangées', '#ec7f2c', '#1b1a17'],
+  ['5-ajouter', '#/ajouter', 'Un nom, un scan\nou une photo', '#7c1f33', '#fff'],
+  ['6-stats', '#/statistiques', 'Qui gagne,\net à quoi ?', '#0e6b73', '#fff'],
 ];
 // iPhone 6,9 pouces : 1320 x 2868. Google Play : 1080 x 2160 (rapport 2:1 au plus).
 for (const [store, w, h, scale] of [['app-store', 1320, 2868, 3], ['google-play', 1080, 2160, 3]]) {
@@ -70,24 +72,28 @@ for (const [store, w, h, scale] of [['app-store', 1320, 2868, 3], ['google-play'
   await page.goto(url);
   await page.getByRole('button', { name: /démo/ }).click();
   await page.waitForTimeout(600);
-  for (const [name, hash, title] of SCREENS) {
+  for (const [name, hash, title, ground, ink] of SCREENS) {
     await page.goto(url + hash);
     await page.waitForTimeout(900);
     const shot = (await page.screenshot()).toString('base64');
     await draw(
       `<style>${face}
-      .p{width:${w}px;height:${h}px;box-sizing:border-box;background:radial-gradient(120% 60% at 20% 0,#2a2370,#070b1d 70%);display:flex;flex-direction:column;align-items:center;justify-content:space-between}
-      h1{font:600 ${Math.round(w * 0.078)}px/1.15 F;color:#fff;text-align:center;white-space:pre-line;padding-top:${Math.round(h * 0.045)}px}
-      img{width:86%;border-radius:${Math.round(w * 0.06)}px ${Math.round(w * 0.06)}px 0 0;border:4px solid #3b4274;border-bottom:0;display:block;box-sizing:border-box}</style>
+      .p{width:${w}px;height:${h}px;box-sizing:border-box;background:${ground};display:flex;flex-direction:column;align-items:center;justify-content:space-between}
+      h1{font:900 ${Math.round(w * 0.125)}px/1 L;color:${ink};width:86%;white-space:pre-line;padding-top:${Math.round(h * 0.045)}px}
+      img{width:86%;border-radius:${Math.round(w * 0.025)}px ${Math.round(w * 0.025)}px 0 0;display:block}</style>
       <div class="p"><h1>${title}</h1><img src="data:image/png;base64,${shot}"></div>`,
       w, h, `stores/captures/${store}/${name}.png`,
     );
   }
   await ctx.close();
 }
+const pile = [['#1f6b45', 300, 20, 58], ['#c12d1a', 372, 46, 84], ['#1d5a9e', 330, 6, 66], ['#33312b', 350, 30, 52]];
 await draw(
-  `<style>${face}</style><div style="width:1024px;height:500px;background:radial-gradient(90% 120% at 15% 0,#2a2370,#070b1d);display:flex;align-items:center;gap:40px;padding:0 70px;box-sizing:border-box">
-  ${sized(artOnly, 340)}<div style="color:#fff;font-family:F"><div style="font-size:78px;font-weight:700">Ludothèque</div><div style="font-size:32px;color:#c4b5fd;margin-top:10px">Vos jeux de société, et le dé qui <br>choisit la soirée</div></div></div>`,
+  `<style>${face}div{box-sizing:border-box}</style><div style="position:relative;width:1024px;height:500px;background:#f6c21c;font:900 40px/1 L;color:#1b1a17">
+  <div style="position:absolute;left:64px;top:96px"><div style="font-size:124px;line-height:.9">On joue<br>à quoi<br>ce soir ?</div></div>
+  <div style="position:absolute;right:56px;bottom:44px;width:424px">${pile.map(([c, w, x, h]) => `<div style="width:${w}px;height:${h}px;margin:0 0 3px ${x}px;border-radius:5px;background:${c}"></div>`).join('')}</div>
+  <div style="position:absolute;right:70px;top:76px;font-size:66px">Ludothèque</div>
+  <div style="position:absolute;inset:auto 0 0;height:44px;background:#d9a766;border-bottom:14px solid #b07f3f"></div></div>`,
   1024, 500, 'stores/captures/google-play/banniere-1024x500.png',
 );
 server.close();

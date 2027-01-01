@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
-import { atHome, minutesLabel, suggest, type Family, type WeightClass } from '../core';
+import { atHome, durationLabel, minutesLabel, playersLabel, plural, suggest, type Family, type WeightClass } from '../core';
 import { useSession } from '../services/session';
 import { useStore } from '../services/store';
-import { Cover, Empty, FamilyTags, ScoreRing, Stepper } from '../ui/components';
+import { Cover, Empty, PageHead, Score, Stepper } from '../ui/components';
 import { Dropdown, FamilyPicker, Pager, usePaged } from '../ui/paging';
 
 const PER_PAGE = 8;
@@ -22,12 +22,11 @@ export default function Suggest() {
   const { page, pages, slice, setPage } = usePaged('soir', res, PER_PAGE, JSON.stringify([players, time, youngest, weight, fams, wish]));
 
   return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div>
-        <span className="eyebrow">Suggestions sur mesure</span>
-        <h1>Ce soir on joue…</h1>
-      </div>
-      <section className="glass card stack">
+    <>
+      <PageHead title="Ce soir on joue">Décrivez la soirée : vos jeux sont classés du plus au moins adapté, avec la raison.</PageHead>
+      <div className="page">
+        <div className="desk">
+      <section className="sheet">
         <div className="filters">
           <div className="field">
             Joueurs
@@ -42,7 +41,7 @@ export default function Suggest() {
             <Stepper label="Plus jeune joueur" value={youngest} onChange={setYoungest} min={0} max={18} format={(n) => (n ? `${n} an${n > 1 ? 's' : ''}` : 'Adultes')} />
           </div>
           <Dropdown<WeightClass | ''>
-            label="Complexité"
+            label="Difficulté"
             value={weight}
             onChange={setWeight}
             options={[
@@ -54,36 +53,46 @@ export default function Suggest() {
           />
           <FamilyPicker label="Envie de…" value={fams} onChange={setFams} />
         </div>
-        <label className="row" style={{ gap: 8 }}>
-          <input type="checkbox" checked={wish} onChange={(e) => setWish(e.target.checked)} /> 💜 Inclure mes envies
+        <label className="check">
+          <input type="checkbox" checked={wish} onChange={(e) => setWish(e.target.checked)} /> Inclure ma liste d’envies
         </label>
       </section>
 
+      <div className="stack" style={{ minWidth: 0 }}>
       {res.length ? (
-        <div className="stack" style={{ gap: 10 }}>
+        <>
+          <p className="numbers">{plural(res.length, 'jeu convient', 'jeux conviennent')}</p>
           {slice.map((s, i) => (
-            <Link key={s.game.id} to={`/jeu/${s.game.id}`} className="glass card row" style={{ textDecoration: 'none', flexWrap: 'nowrap', padding: 14, animation: `fade .4s ${i * 0.03}s both` }}>
-              <div style={{ width: 72, flex: 'none' }}>
-                <Cover game={s.game} />
+            <Link key={s.game.id} to={`/jeu/${s.game.id}`} className={`result ${page === 0 && i === 0 ? 'best' : ''}`}>
+              <Cover game={s.game} />
+              <div style={{ minWidth: 0 }}>
+                {page === 0 && i === 0 && <span className="tag now">Le meilleur choix</span>}
+                <h3>{s.game.name}</h3>
+                <p>{s.reasons.map((r, k) => (k ? r[0].toLowerCase() + r.slice(1) : r)).join(', ') || 'Convient à vos réglages'}</p>
+                <p className="faint">
+                  {playersLabel(s.game.minPlayers, s.game.maxPlayers)} joueurs, {durationLabel(s.game.minDuration, s.game.maxDuration)}
+                </p>
               </div>
-              <div className="stack grow" style={{ gap: 6, minWidth: 0 }}>
-                <h3>
-                  {page === 0 && i === 0 && <span className="tag amber" style={{ marginRight: 8 }}>Meilleur choix</span>}
-                  {s.game.name}
-                </h3>
-                <FamilyTags game={s.game} max={3} />
-                <span className="faint">{s.reasons.join(' · ')}</span>
-              </div>
-              <ScoreRing value={s.score} size={62} />
+              <Score value={s.score} />
             </Link>
           ))}
           <Pager page={page} pages={pages} onChange={(p) => (setPage(p), window.scrollTo({ top: 0 }))} />
-        </div>
+        </>
+      ) : games.length ? (
+        <Empty title="Aucune boîte pour cette soirée">
+          <p>Donnez un peu plus de temps, ou retirez un type de jeu.</p>
+        </Empty>
       ) : (
-        <Empty icon="🌘" title="Aucun jeu ne correspond">
-          <p className="faint">Essayez avec plus de temps ou moins de filtres.</p>
+        <Empty title="Il faut d’abord des jeux">
+          <p>Dès votre premier jeu ajouté, cette page dit s’il convient à la soirée.</p>
+          <Link to="/ajouter" className="btn">
+            Ajouter un jeu
+          </Link>
         </Empty>
       )}
-    </div>
+      </div>
+        </div>
+      </div>
+    </>
   );
 }

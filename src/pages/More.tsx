@@ -5,48 +5,29 @@ import { download } from '../services/image';
 import { store, useStore, type State } from '../services/store';
 import { isNative, PRIVACY_URL, SUPPORT_URL } from '../services/native';
 import AiSettings from '../ui/AiSettings';
-import { ask, Cover, Empty, GameCard, GameRow, toast } from '../ui/components';
+import { ask, Cover, Empty, GameCard, GameRow, PageHead, toast, Track } from '../ui/components';
+import { Icon } from '../ui/Icon';
 import { Pager, Shelf, useIsMobile, usePaged } from '../ui/paging';
-
-const LINKS = [
-  ['/ce-soir', '✨', 'Ce soir on joue', 'Suggestions avec score de correspondance'],
-  ['/ajouter', '➕', 'Ajouter un jeu', 'Saisie, code-barres, photo, CSV'],
-  ['/envies', '💜', 'Liste d’envies', 'Les jeux qui vous font de l’œil'],
-  ['/prets', '🤝', 'Prêts', 'Qui a emprunté quoi'],
-  ['/stats', '📈', 'Statistiques', 'Parties, champions, répartition'],
-  ['/reglages', '⚙️', 'Réglages', 'Profil, IA, sauvegarde'],
-];
-
-export default function More() {
-  return (
-    <div className="stack" style={{ gap: 20 }}>
-      <h1>Plus</h1>
-      <div className="stack" style={{ gap: 10 }}>
-        {LINKS.map(([to, i, t, d]) => (
-          <Link key={to} to={to} className="glass card row" style={{ textDecoration: 'none', flexWrap: 'nowrap' }}>
-            <span style={{ fontSize: '1.6rem' }}>{i}</span>
-            <div className="grow">
-              <b>{t}</b>
-              <p className="faint">{d}</p>
-            </div>
-            <span className="faint">›</span>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 export function Wishlist() {
   const all = useStore((s) => s.games);
   const wish = all.filter((g) => g.status === 'wishlist' || g.status === 'preordered');
   const { page, pages, slice, setPage } = usePaged('envies', wish, useIsMobile() ? 12 : 24);
   return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div>
-        <span className="eyebrow">Envies</span>
-        <h1>Liste d’envies</h1>
-      </div>
+    <>
+      <PageHead
+        title="Liste d’envies"
+        action={
+          wish.length > 0 && (
+            <Link to="/compagnon" className="btn primary">
+              <Icon n="idee" /> Trouver une idée
+            </Link>
+          )
+        }
+      >
+        Les jeux que vous voulez ou que vous attendez. Ouvrez-en un pour dire que vous l’avez.
+      </PageHead>
+      <div className="page">
       {wish.length ? (
         <>
           <div className="grid">
@@ -57,14 +38,15 @@ export function Wishlist() {
           <Pager page={page} pages={pages} onChange={(p) => (setPage(p), window.scrollTo({ top: 0 }))} />
         </>
       ) : (
-        <Empty icon="💜" title="Aucune envie pour l’instant">
-          <p className="faint">Ajoutez un jeu avec le statut « Liste d’envies », ou piochez dans les idées de Gobelune.</p>
-          <Link to="/compagnon" className="btn">
-            Voir les idées
+        <Empty title="Aucune envie pour l’instant">
+          <p>Gobelune propose des jeux récents proches de votre collection. Touchez « Je le veux » : ils se rangent ici.</p>
+          <Link to="/compagnon" className="btn primary">
+            <Icon n="idee" /> Trouver une idée
           </Link>
         </Empty>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -76,37 +58,39 @@ export function Loans() {
   const history = usePaged('prets', past, 10);
   const g = (id: string) => games.find((x) => x.id === id);
   return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div>
-        <span className="eyebrow">Prêts</span>
-        <h1>Jeux prêtés</h1>
-      </div>
+    <>
+      <PageHead title="Prêts">Qui a emprunté quoi, et depuis quand. Touchez « Rendu » quand la boîte revient.</PageHead>
+      <div className="page">
       {active.length ? (
-        <div className="glass" style={{ padding: 8 }}>
+        <div className="sheet lines" style={{ gap: 0 }}>
           {active.map((l) => {
             const game = g(l.gameId);
             if (!game) return null;
             const days = Math.floor((Date.now() - new Date(l.since).getTime()) / 86_400_000);
             return (
-              <div key={l.id} className="row" style={{ paddingRight: 8 }}>
-                <div style={{ flex: '1 1 260px', minWidth: 0 }}>
-                  <GameRow game={game} right={<span className={`tag ${days > 30 ? 'amber' : ''}`}>{l.borrower} · {days} j</span>} />
-                </div>
-                <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => (store.giveBack(l.id), toast('Retour enregistré'))}>
-                  Rendu
+              <div key={l.id} className="loan">
+                <GameRow game={game} />
+                <p>
+                  Chez <b>{l.borrower}</b>, {days < 1 ? 'depuis aujourd’hui' : `depuis ${plural(days, 'jour')}`}
+                </p>
+                <button className="btn sm" onClick={() => (store.giveBack(l.id), toast('Retour enregistré'))}>
+                  <Icon n="rendu" size={18} /> Rendu
                 </button>
               </div>
             );
           })}
         </div>
       ) : (
-        <Empty icon="🤝" title="Aucun jeu prêté">
-          <p className="faint">Depuis la fiche d’un jeu, touchez « Prêter » pour suivre qui l’a emprunté.</p>
+        <Empty title="Toutes vos boîtes sont à la maison">
+          <p>Quand un ami repart avec un jeu, ouvrez sa fiche et touchez « Prêter ».</p>
+          <Link to="/collection" className="btn">
+            Choisir un jeu à prêter
+          </Link>
         </Empty>
       )}
       {past.length > 0 && (
-        <section className="glass card stack">
-          <h3>Historique</h3>
+        <section className="sheet">
+          <h2>Déjà revenus</h2>
           <table className="table">
             <tbody>
               {history.slice.map((l) => (
@@ -121,7 +105,8 @@ export function Loans() {
           <Pager compact page={history.page} pages={history.pages} onChange={history.setPage} />
         </section>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -142,72 +127,73 @@ export function Stats() {
   const maxM = Math.max(1, ...recentMonths.map((m) => m.n));
 
   return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div>
-        <span className="eyebrow">Statistiques</span>
-        <h1>Votre vie ludique</h1>
-      </div>
+    <>
+      <PageHead title="Statistiques">Ce que vous jouez vraiment : vos parties par mois, vos champions, et les boîtes jamais ouvertes.</PageHead>
+      <div className="page">
       <div className="stats">
-        <div className="glass stat">
+        <div>
           <b>{s.owned}</b>
           <span>jeux</span>
         </div>
-        <div className="glass stat">
+        <div>
           <b>{s.plays}</b>
           <span>parties</span>
         </div>
-        <div className="glass stat">
+        <div>
           <b>{s.hours} h</b>
           <span>de jeu</span>
         </div>
-        <div className="glass stat">
+        <div>
           <b>{s.owned ? Math.round((1 - s.neverPlayed.length / s.owned) * 100) : 0}%</b>
           <span>de la collection jouée</span>
         </div>
       </div>
-      <div className="grid-2" style={{ alignItems: 'start' }}>
-        <section className="glass card stack">
-          <h3>Parties par mois</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 10, alignItems: 'end', height: 160 }}>
+      <div className="cols">
+        <section className="sheet">
+          <h2>Parties par mois</h2>
+          <div className="months">
             {recentMonths.map((m) => (
-              <div key={m.k} className="stack" style={{ gap: 6, alignItems: 'center', height: '100%', justifyContent: 'end' }}>
-                <span className="faint">{m.n || ''}</span>
-                <div style={{ width: '100%', height: `${(m.n / maxM) * 100}%`, minHeight: 4, borderRadius: 8, background: 'linear-gradient(180deg, var(--teal), var(--violet-2))' }} />
-                <span className="faint">{m.label}</span>
+              <div key={m.k} className="month">
+                <b>{m.n || ''}</b>
+                {/* Une boîte par partie, jusqu'à huit ; au-delà, la pile garde ses proportions. */}
+                {Array.from({ length: maxM > 8 ? Math.round((m.n / maxM) * 8) : m.n }, (_, i) => (
+                  <i key={i} />
+                ))}
+                <span>{m.label}</span>
               </div>
             ))}
           </div>
         </section>
-        <section className="glass card stack">
-          <h3>Répartition par type (classement auto)</h3>
-          {s.families.map((f) => (
-            <div key={f.key} className="stack" style={{ gap: 4 }}>
-              <div className="row between">
+        <section className="sheet">
+          <h2>Vos types de jeux</h2>
+          {s.families.length ? (
+            s.families.map((f) => (
+              <div key={f.key} className="family">
                 <span>{f.label}</span>
-                <span className="faint">{f.count}</span>
+                <Track value={f.count} max={maxFam} />
+                <b>{f.count}</b>
               </div>
-              <div className="bar">
-                <i style={{ width: `${(f.count / maxFam) * 100}%` }} />
-              </div>
-            </div>
-          ))}
+            ))
+          ) : (
+            <p>Chaque jeu ajouté est classé tout seul : coopératif, ambiance, stratégie…</p>
+          )}
         </section>
-        <section className="glass card stack">
-          <h3>Les plus joués</h3>
+        <section className="sheet">
+          <h2>Les plus joués</h2>
           {s.topPlayed.length ? (
-            s.topPlayed.map(({ game, count }) => <GameRow key={game.id} game={game} right={<b>{count}×</b>} />)
+            s.topPlayed.map(({ game, count }) => <GameRow key={game.id} game={game} right={<b className="name">{count} fois</b>} />)
           ) : (
             <p className="faint">Notez vos parties pour voir apparaître le podium.</p>
           )}
         </section>
-        <section className="glass card stack">
-          <h3>🏆 Champions</h3>
+        <section className="sheet">
+          <h2>Champions</h2>
           {s.champions.length ? (
             <table className="table">
               <tbody>
                 {s.champions.map(([name, n], i) => (
                   <tr key={name}>
-                    <td>{['🥇', '🥈', '🥉', '4', '5'][i]}</td>
+                    <td>{i === 0 ? <Icon n="champion" /> : i + 1}</td>
                     <td>{name}</td>
                     <td className="faint">{plural(n, 'victoire')}</td>
                   </tr>
@@ -219,7 +205,7 @@ export function Stats() {
           )}
           {s.neverPlayed.length > 0 && (
             <>
-              <h3>Jamais joués ({s.neverPlayed.length})</h3>
+              <h3>{plural(s.neverPlayed.length, 'boîte jamais ouverte', 'boîtes jamais ouvertes')}</h3>
               <Shelf id="jamais-joues" min={110}>
                 {s.neverPlayed.map((g) => (
                   <Link key={g.id} to={`/jeu/${g.id}`} style={{ textDecoration: 'none' }}>
@@ -232,7 +218,8 @@ export function Stats() {
           )}
         </section>
       </div>
-    </div>
+      </div>
+    </>
   );
 }
 
@@ -245,13 +232,12 @@ export function Settings() {
   const save = (name: string, content: string, type: string) => download(name, content, type).catch(() => toast('Export impossible, réessayez'));
 
   return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div>
-        <span className="eyebrow">Réglages</span>
-        <h1>Réglages</h1>
-      </div>
-      <section className="glass card stack">
-        <h3>Profil</h3>
+    <>
+      <PageHead title="Réglages">Votre prénom, l’IA de Gobelune, et la copie de sécurité de votre collection.</PageHead>
+      <div className="page">
+      <div className="cols">
+      <section className="sheet">
+        <h2>Autour de la table</h2>
         <label className="field">
           Votre prénom
           <input className="input" value={name} onChange={(e) => setName(e.target.value)} onBlur={() => store.updateSettings({ playerName: name })} />
@@ -262,24 +248,24 @@ export function Settings() {
         </label>
       </section>
       <AiSettings />
-      <section className="glass card stack">
-        <h3>Sauvegarde & export</h3>
-        <p className="faint">{isNative ? 'Vos données sont sur cet appareil et suivent sa sauvegarde automatique (iCloud ou Google) si elle est activée. Exportez-les de temps en temps.' : 'Vos données sont stockées uniquement sur cet appareil. Exportez-les régulièrement.'}</p>
+      <section className="sheet">
+        <h2>Copie de sécurité</h2>
+        <p className="note">{isNative ? 'Vos données sont sur cet appareil et suivent sa sauvegarde automatique (iCloud ou Google) si elle est activée. Exportez-les de temps en temps.' : 'Vos données sont stockées uniquement sur cet appareil. Exportez-les régulièrement.'}</p>
         <div className="row">
-          <button className="btn" onClick={() => save(`ludotheque-${localDay()}.csv`, exportCsv(state.games), 'text/csv;charset=utf-8')}>
-            📄 Exporter en CSV
+          <button className="btn soft" onClick={() => save(`ludotheque-${localDay()}.csv`, exportCsv(state.games), 'text/csv;charset=utf-8')}>
+            <Icon n="csv" /> Exporter en CSV
           </button>
           <button
-            className="btn"
+            className="btn soft"
             onClick={() => {
               const { ready: _r, ...data } = state as State;
               void save(`ludotheque-sauvegarde-${localDay()}.json`, JSON.stringify(data, null, 1), 'application/json');
             }}
           >
-            💾 Sauvegarde complète (JSON)
+            <Icon n="sauver" /> Sauvegarde complète (JSON)
           </button>
-          <button className="btn" onClick={() => file.current?.click()}>
-            ♻️ Restaurer une sauvegarde
+          <button className="btn soft" onClick={() => file.current?.click()}>
+            <Icon n="restaurer" /> Restaurer une sauvegarde
           </button>
           <input
             ref={file}
@@ -304,32 +290,34 @@ export function Settings() {
           />
         </div>
       </section>
-      <section className="glass card stack">
-        <h3>Zone sensible</h3>
+      <section className="sheet">
+        <h2>Repartir de zéro</h2>
         <div className="row">
-          <button className="btn" onClick={async () => (await ask('Charger la collection de démo ? Vos jeux actuels seront remplacés.')) && void store.loadDemo().catch(() => toast('Démo indisponible, réessayez'))}>
-            ✨ Charger la démo
+          <button className="btn soft" onClick={async () => (await ask('Charger la collection de démo ? Vos jeux actuels seront remplacés.')) && void store.loadDemo().catch(() => toast('Démo indisponible, réessayez'))}>
+            Charger la démo
           </button>
-          <button className="btn danger" onClick={async () => { if (await ask('Tout effacer ? Cette action est irréversible.')) { store.replaceAll({}); toast('Ludothèque vidée'); } }}>
-            🗑 Tout effacer
+          <button className="btn soft danger" onClick={async () => { if (await ask('Tout effacer ? Cette action est irréversible.')) { store.replaceAll({}); toast('Ludothèque vidée'); } }}>
+            <Icon n="supprimer" /> Tout effacer
           </button>
         </div>
       </section>
-      <section className="glass card stack">
-        <h3>À propos</h3>
-        <p className="faint">Ludothèque {__APP_VERSION__}, par letempsdunsite.</p>
-        <p className="faint">
-          Catalogue des jeux : données de <a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer">Wikidata</a>, domaine public (<a href="https://creativecommons.org/publicdomain/zero/1.0/deed.fr" target="_blank" rel="noopener noreferrer">CC0</a>). Codes-barres : contient des données d’<a href="https://world.openproductsfacts.org" target="_blank" rel="noopener noreferrer">Open Products Facts</a>, sous licence <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. Vignettes dessinées pour l’app.
+      <section className="sheet">
+        <h2>À propos</h2>
+        <p className="note">Ludothèque {__APP_VERSION__}, par letempsdunsite.</p>
+        <p className="note">
+          Catalogue des jeux : données de <a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer">Wikidata</a>, domaine public (<a href="https://creativecommons.org/publicdomain/zero/1.0/deed.fr" target="_blank" rel="noopener noreferrer">CC0</a>). Codes-barres : contient des données d’<a href="https://world.openproductsfacts.org" target="_blank" rel="noopener noreferrer">Open Products Facts</a>, sous licence <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener noreferrer">ODbL</a>. Vignettes dessinées pour l’app.
         </p>
         <div className="row">
-          <a className="btn" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
-            🔒 Confidentialité
+          <a className="btn soft" href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+            <Icon n="cadenas" /> Confidentialité
           </a>
-          <a className="btn" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
-            💬 Assistance
+          <a className="btn soft" href={SUPPORT_URL} target="_blank" rel="noopener noreferrer">
+            <Icon n="aide" /> Assistance
           </a>
         </div>
       </section>
-    </div>
+      </div>
+      </div>
+    </>
   );
 }

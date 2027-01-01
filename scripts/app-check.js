@@ -40,7 +40,7 @@ if (!lines.some((l) => /akropolis/i.test(l.text) && l.height > 0.1)) throw new E
 // Gobelune répond, sans jamais passer par l'IA de la version web.
 location.hash = '#/compagnon';
 const chip = await until('Gobelune', () => button(/Mes stats/));
-report.engine = document.querySelector('.eyebrow').textContent;
+report.engine = document.querySelector('.engine').textContent;
 if (/IA connectée/.test(report.engine)) throw new Error('L’app des stores ne doit pas utiliser l’IA de la version web');
 chip.click();
 await until('réponse de Gobelune', () => has(/20 jeux, /));
@@ -50,7 +50,7 @@ location.hash = '#/reglages';
 await until('réglages IA', () => has(/L’IA de Gobelune/));
 
 // Aucun écran ne déborde sur le côté.
-for (const page of ['', 'tirage', 'ce-soir', 'collection', 'ajouter', 'stats', 'compagnon', 'reglages']) {
+for (const page of ['', 'tirage', 'ce-soir', 'collection', 'ajouter', 'statistiques', 'compagnon', 'reglages']) {
   location.hash = `#/${page}`;
   await new Promise((r) => setTimeout(r, 500));
   const { scrollWidth, clientWidth } = document.documentElement;
