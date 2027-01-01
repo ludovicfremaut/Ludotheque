@@ -1,6 +1,6 @@
 # Conformité aux règles des stores
 
-Pages officielles relues les 29 et 30/12/2026. Règles d'Apple dans leur version du 16/10/2026, règlement de Google Play en vigueur depuis le 09/12/2026. Version contrôlée : 2.2.0.
+Pages officielles relues les 29 et 30/12/2026. Règles d'Apple dans leur version du 16/10/2026, règlement de Google Play en vigueur depuis le 09/12/2026. Version contrôlée : 2.2.0. La 3.0.0 change l'apparence, pas les données ni les services.
 
 **OK** : fait et vérifié. **Sans objet** : l'app n'est pas concernée. **Éditeur** : un geste réservé au titulaire des comptes, décrit dans [PUBLIER.md](PUBLIER.md).
 

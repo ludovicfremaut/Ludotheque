@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { fold, vignetteOf, type Game, type VignetteKind } from '../core';
+import { vignetteOf, type Game, type VignetteKind } from '../core';
 
 /** Vignettes dessinées pour l'app, une par type de jeu : aucune jaquette d'éditeur n'est affichée. Repère 100 × 100. */
 const DRAWINGS: Record<VignetteKind, ReactNode> = {
@@ -81,14 +81,11 @@ const DRAWINGS: Record<VignetteKind, ReactNode> = {
   ),
 };
 
-/** Dessin du type de jeu, avec les initiales du jeu pour distinguer deux boîtes du même type. */
-export function Vignette({ game, initials }: { game: Partial<Game> & { name: string }; initials: string }) {
+/** Dessin du type de jeu, imprimé sur la boîte. */
+export function Vignette({ game }: { game: Partial<Game> & { name: string } }) {
   return (
-    <>
-      <svg className="picto" viewBox="0 0 100 100" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-        {DRAWINGS[vignetteOf(game)]}
-      </svg>
-      <span className="ini">{fold(initials).toUpperCase()}</span>
-    </>
+    <svg className="picto" viewBox="12 14 76 72" fill="none" stroke="currentColor" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      {DRAWINGS[vignetteOf(game)]}
+    </svg>
   );
 }

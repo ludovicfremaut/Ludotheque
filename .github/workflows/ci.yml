@@ -45,6 +45,15 @@ jobs:
       - run: npm run build
         env:
           VITE_SERVICE_URL: https://ludotheque-lumo.fremaut.workers.dev
+      - name: Les écrans, page par page (menu, couleurs, colonnes, contrastes)
+        run: npm run check:ecrans
+      - name: Captures des écrans refusés
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ecrans
+          path: ecrans
+          if-no-files-found: ignore
       - name: L'app dans Chrome (serveurs appelés, ajout de jeux, écrans)
         run: npm run check:web
       - uses: actions/upload-pages-artifact@v3

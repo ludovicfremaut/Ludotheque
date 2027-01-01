@@ -4,11 +4,11 @@ import type { Criteria, Game, Play } from './types';
 
 export type DrawMode = 'equitable' | 'oublies' | 'coups-de-coeur' | 'chaos';
 
-export const DRAW_MODES: Record<DrawMode, { label: string; hint: string; emoji: string }> = {
-  equitable: { label: 'Équitable', hint: 'Chaque jeu compatible a la même chance', emoji: '⚖️' },
-  oublies: { label: 'Les oubliés', hint: 'Favorise les jeux qui prennent la poussière', emoji: '🕸️' },
-  'coups-de-coeur': { label: 'Coups de cœur', hint: 'Favorise vos jeux les mieux notés', emoji: '💜' },
-  chaos: { label: 'Chaos total', hint: 'Ignore tous les filtres. Que le dé décide.', emoji: '🌀' },
+export const DRAW_MODES: Record<DrawMode, { label: string; hint: string }> = {
+  equitable: { label: 'Équitable', hint: 'Chaque jeu compatible a la même chance' },
+  oublies: { label: 'Les oubliés', hint: 'Favorise les jeux qui prennent la poussière' },
+  'coups-de-coeur': { label: 'Coups de cœur', hint: 'Favorise vos jeux les mieux notés' },
+  chaos: { label: 'Chaos total', hint: 'Ignore tous les filtres. Que le dé décide.' },
 };
 
 export type Rng = () => number;

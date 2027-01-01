@@ -30,21 +30,12 @@ export function isValidEan(code: string) {
   return (10 - (sum % 10)) % 10 === check;
 }
 
-/** Couleur stable par nom, pour les jaquettes générées. */
-export function hueOf(name: string) {
-  let h = 0;
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) % 360;
+/** Nombre stable tiré d'un nom : la boîte d'un jeu garde sa couleur et sa place. */
+export function hashOf(name: string) {
+  let h = 7;
+  for (const c of fold(name)) h = (h * 53 + c.charCodeAt(0)) >>> 0;
   return h;
 }
-
-export const initials = (name: string) =>
-  name
-    .replace(/[^\p{L}\p{N} ]/gu, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length > 1 || /\d/.test(w))
-    .slice(0, 2)
-    .map((w) => w[0].toUpperCase())
-    .join('') || name.slice(0, 2).toUpperCase();
 
 /** « 1 jeu », « 3 jeux ». */
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`;

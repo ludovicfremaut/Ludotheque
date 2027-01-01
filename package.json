@@ -1,7 +1,7 @@
 {
   "name": "ludotheque",
   "private": true,
-  "version": "2.2.0",
+  "version": "3.0.0",
   "type": "module",
   "description": "Ludothèque — collection de jeux de société, tirage aléatoire, suggestions et compagnon de table Gobelune.",
   "scripts": {
@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
+    "check:ecrans": "bash scripts/ecrans.sh",
     "check:web": "node scripts/web-check.mjs",
     "catalogue": "node scripts/catalogue.ts",
     "cap:sync": "npm run build && npx cap sync"
@@ -22,11 +23,12 @@
     "@capacitor/ios": "^9.2.1",
     "@capacitor/share": "^9.0.3",
     "@capacitor/splash-screen": "^9.0.3",
-    "@fontsource-variable/fraunces": "^5.3.2",
-    "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.1",
+    "@fontsource/londrina-solid": "^6.0.0",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",
     "idb-keyval": "^6.3.0",
+    "lucide-react": "^1.98.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.7"
@@ -37,6 +39,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
     "playwright-core": "^1.66.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",

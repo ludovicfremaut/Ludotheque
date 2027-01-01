@@ -1,10 +1,11 @@
-import { useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
-import { classify, DURATION_LABEL, FAMILY_EMOJI, FAMILY_LABEL, fold, plural, WEIGHT_LABEL, shelves, lastPlayed, type Family, type Game } from '../core';
+import { useEffect, useMemo, useRef } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { classify, DURATION_LABEL, FAMILY_LABEL, fold, plural, WEIGHT_LABEL, shelves, lastPlayed, type Family, type Game } from '../core';
 import { useSession } from '../services/session';
 import { useStore } from '../services/store';
-import { Empty, GameCard, GameRow, Segment } from '../ui/components';
-import { Dropdown, FamilyPicker, Pager, Shelf, useIsMobile, usePaged } from '../ui/paging';
+import { Empty, GameCard, PageHead, Segment, Spine, Upright, uprightWidth } from '../ui/components';
+import { Icon } from '../ui/Icon';
+import { Dropdown, FamilyPicker, Pager, Rack, useIsMobile, usePaged } from '../ui/paging';
 
 type Sort = 'name' | 'added' | 'rating' | 'duration' | 'played';
 type View = 'grille' | 'liste' | 'etageres';
@@ -21,6 +22,12 @@ export default function Collection() {
   const [sort, setSort] = useSession<Sort>('jeux:tri', 'name');
   const [view, setView] = useSession<View>('jeux:vue', 'grille');
   const [shelfBy, setShelfBy] = useSession<'family' | 'duration' | 'weight'>('jeux:etageres', 'family');
+  // Une recherche peut venir de l'adresse : #/collection?recherche=azul
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('recherche');
+  useEffect(() => {
+    if (asked !== null) setQ(asked);
+  }, [asked, setQ]);
   const mobile = useIsMobile();
   const top = useRef<HTMLDivElement>(null);
 
@@ -55,33 +62,42 @@ export default function Collection() {
     setPage(p);
     top.current?.scrollIntoView({ block: 'start' });
   };
+  // Ce qu'on tape remplace la recherche de l'adresse.
+  const type = (text: string) => {
+    if (asked !== null) setParams({}, { replace: true });
+    setQ(text);
+  };
   const filtered = !!q || show !== 'mine' || players > 0 || fams.length > 0;
   const reset = () => {
-    setQ('');
+    type('');
     setShow('mine');
     setPlayers(0);
     setFams([]);
   };
   const shelfLabel = (k: string) =>
-    shelfBy === 'family' ? `${FAMILY_EMOJI[k as Family]} ${FAMILY_LABEL[k as Family]}` : shelfBy === 'duration' ? DURATION_LABEL[k as keyof typeof DURATION_LABEL] : WEIGHT_LABEL[k as keyof typeof WEIGHT_LABEL];
+    shelfBy === 'family' ? FAMILY_LABEL[k as Family] : shelfBy === 'duration' ? DURATION_LABEL[k as keyof typeof DURATION_LABEL] : WEIGHT_LABEL[k as keyof typeof WEIGHT_LABEL];
 
   return (
-    <div className="stack" style={{ gap: 20 }}>
-      <div className="row between">
-        <div>
-          <span className="eyebrow">Collection</span>
-          <h1>Mes jeux</h1>
-        </div>
-        <Link to="/ajouter" className="btn primary">
-          ➕ Ajouter
-        </Link>
-      </div>
-
-      <div className="glass card stack">
+    <>
+      <PageHead
+        title="Collection"
+        tab={q ? `« ${q} » dans la collection` : 'Collection'}
+        action={
+          <Link to="/ajouter" className="btn primary">
+            <Icon n="ajouter" /> Ajouter un jeu
+          </Link>
+        }
+      >
+        Tous vos jeux. Cherchez un nom ou filtrez, puis touchez une boîte pour ouvrir sa fiche.
+      </PageHead>
+      <div className="page">
+        <div className="desk">
+          <div className="sheet">
         <div className="search">
-          <input className="input" type="search" placeholder="Rechercher un jeu, un éditeur…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher" />
+          <Icon n="chercher" />
+          <input className="input" type="search" placeholder="Rechercher un jeu" value={q} onChange={(e) => type(e.target.value)} aria-label="Rechercher" />
         </div>
-        <div className="filters">
+        <div className="filters four">
           <Dropdown label="Joueurs" value={players} onChange={setPlayers} options={[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ value: n, label: n === 0 ? 'Peu importe' : n === 8 ? '8 et plus' : plural(n, 'joueur') }))} />
           <FamilyPicker label="Type de jeu" value={fams} onChange={setFams} />
           <Dropdown<Show>
@@ -126,26 +142,38 @@ export default function Collection() {
           value={view}
           onChange={setView}
           options={[
-            { value: 'grille', label: '▦ Grille' },
-            { value: 'liste', label: '☰ Liste' },
-            { value: 'etageres', label: '🗂 Étagères' },
+            { value: 'grille', label: <><Icon n="grille" size={17} /> Boîtes</> },
+            { value: 'liste', label: <><Icon n="liste" size={17} /> Liste</> },
+            { value: 'etageres', label: <><Icon n="collection" size={17} /> Rayons</> },
           ]}
         />
-      </div>
-
+          </div>
+          <div className="stack" style={{ gap: 18, minWidth: 0 }}>
       <div className="row between" ref={top} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
-        <p className="faint">{plural(list.length, 'jeu', 'jeux')}</p>
+        <p className="numbers">{plural(list.length, 'jeu', 'jeux')}</p>
         {filtered && (
           <button className="btn ghost sm" onClick={reset}>
-            ✕ Effacer les filtres
+            Effacer la recherche et les filtres
           </button>
         )}
       </div>
 
       {!list.length ? (
-        <Empty icon="🔭" title="Aucun jeu ici">
-          <p className="faint">Modifiez les filtres ou ajoutez des jeux.</p>
-        </Empty>
+        !games.length ? (
+          <Empty title="Votre étagère attend sa première boîte">
+            <p>Ajoutez un jeu : il se range tout seul par type, durée et difficulté.</p>
+            <Link to="/ajouter" className="btn">
+              Ajouter un premier jeu
+            </Link>
+          </Empty>
+        ) : (
+          <Empty title={q ? `Aucun jeu ne répond à « ${q} »` : 'Aucune boîte avec ces filtres'}>
+            <p>{q ? 'Vérifiez le nom, ou cherchez un seul mot du titre. S’il manque à votre collection, ajoutez-le.' : 'Retirez un filtre pour revoir vos jeux.'}</p>
+            <button className="btn" onClick={reset}>
+              Revoir toute la collection
+            </button>
+          </Empty>
+        )
       ) : view === 'grille' ? (
         <div className="grid">
           {slice.map((g) => (
@@ -153,10 +181,25 @@ export default function Collection() {
           ))}
         </div>
       ) : view === 'liste' ? (
-        <div className="glass" style={{ padding: 8 }}>
+        <div className="pile">
           {slice.map((g) => (
-            <GameRow key={g.id} game={g} right={<span className="faint">{g.myRating?.toFixed(1) ?? ''}</span>} />
+            <Spine
+              key={g.id}
+              game={g}
+              more={
+                <>
+                  <span className="kind">{FAMILY_LABEL[classify(g).families[0]] ?? ''}</span>
+                  {g.favorite && <Icon n="envies" size={15} fill />}
+                  {g.myRating ? (
+                    <span>
+                      <Icon n="note" size={15} fill /> {g.myRating.toLocaleString('fr-FR')}
+                    </span>
+                  ) : null}
+                </>
+              }
+            />
           ))}
+          <div className="plank" />
         </div>
       ) : (
         <div className="stack" style={{ gap: 28 }}>
@@ -164,18 +207,17 @@ export default function Collection() {
             <section key={k}>
               <div className="section-head">
                 <h2>{shelfLabel(k)}</h2>
-                <span className="faint">{gs.length}</span>
+                <span>{plural(gs.length, 'boîte')}</span>
               </div>
-              <Shelf id={`rayon-${k}`} rows={mobile ? 2 : 1}>
-                {gs.map((g) => (
-                  <GameCard key={g.id} game={g} />
-                ))}
-              </Shelf>
+              <Rack id={`rayon-${k}`} rows={2} items={gs} width={uprightWidth} render={(g) => <Upright key={g.id} game={g} />} />
             </section>
           ))}
         </div>
       )}
       {view !== 'etageres' && <Pager page={page} pages={pages} onChange={goTo} />}
-    </div>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }

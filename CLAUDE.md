@@ -3,6 +3,7 @@
 Règles communes : dépôt privé `ludovicfremaut/direction` (`regles/`, `agents/`). Elles priment. Ici, `regles/apps.md` compte le plus.
 
 - État et prochaine action : `REPRISE.md`
+- Apparence : `DESIGN.md`
 - Produit : `PRODUIT.md` · Marketing : `MARKETING.md` · Stack : `STACK.md` · Tests : `TEST.md` · Choix : `decisions/`
 - Stores : `stores/PUBLIER.md`, `stores/fiche.md`, `stores/conformite.md`
 
@@ -17,4 +18,4 @@ Règles communes : dépôt privé `ludovicfremaut/direction` (`regles/`, `agents
 - Pas de défilement latéral : `src/ui/paging.tsx` pour toute longue liste.
 - Un jeu de base, une édition et une extension sont trois produits différents : dans le doute, on fait choisir.
 
-**Commandes.** `npm ci`, `npm run dev`, `npm test`, `npm run build`, `npm run check:web`. Le reste est dans `TEST.md`.
+**Commandes.** `npm ci`, `npm run dev`, `npm test`, `npm run build`, `npm run check:ecrans`, `npm run check:web`. Le reste est dans `TEST.md`.

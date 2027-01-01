@@ -27,20 +27,6 @@ export const FAMILY_LABEL: Record<Family, string> = {
   conflit: 'Affrontement',
 };
 
-export const FAMILY_EMOJI: Record<Family, string> = {
-  cooperatif: '🤝',
-  ambiance: '🎉',
-  strategie: '♟️',
-  familial: '🏡',
-  enfants: '🧸',
-  duel: '⚔️',
-  solo: '🧘',
-  enquete: '🔎',
-  cartes: '🃏',
-  puzzle: '🧩',
-  conflit: '🛡️',
-};
-
 const norm = (s: string) =>
   s
     .normalize('NFD')

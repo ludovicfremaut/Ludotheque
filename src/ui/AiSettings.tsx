@@ -4,6 +4,7 @@ import { isAndroid, isNative } from '../services/native';
 import { listModels, PROVIDERS, type Provider } from '../services/ownAi';
 import { store, useStore } from '../services/store';
 import { ask, toast } from './components';
+import { Gobelin } from './Icon';
 
 /** Réglages de l'IA : celle du téléphone, celle de l'utilisateur, ou aucune. */
 export default function AiSettings() {
@@ -41,8 +42,11 @@ export default function AiSettings() {
   const reset = () => setModels([]);
 
   return (
-    <section className="glass card stack">
-      <h3>🔮 L’IA de Gobelune</h3>
+    <section className="sheet">
+      <div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'end' }}>
+        <h2>L’IA de Gobelune</h2>
+        <Gobelin size={64} />
+      </div>
       <p>
         {engine === 'own' && (
           <>
@@ -68,7 +72,7 @@ export default function AiSettings() {
         <p className="faint">{isAndroid ? 'L’IA gratuite intégrée existe sur les téléphones Android récents équipés de Gemini Nano.' : 'L’IA gratuite intégrée existe sur les iPhone compatibles, quand Apple Intelligence est activé dans les réglages de l’iPhone.'}</p>
       )}
       {engine === 'server' && (
-        <label className="row" style={{ gap: 10, flexWrap: 'nowrap' }}>
+        <label className="check">
           <input type="checkbox" checked={!!consent} onChange={(e) => store.updateSettings({ aiConsent: e.target.checked })} />
           <span>Autoriser l’envoi de mes messages, de la liste de mes jeux et des photos choisies à cette IA</span>
         </label>
@@ -112,7 +116,7 @@ export default function AiSettings() {
             {/* iPhone : pas de lien vers un site où l'on peut acheter du crédit (règle 3.1.1 de l'App Store). */}
             {p.keys && (!isNative || isAndroid) && (
               <a href={p.keys} target="_blank" rel="noopener noreferrer">
-                Obtenir une clé {p.label} ↗
+                Obtenir une clé {p.label}
               </a>
             )}
             {models.length > 0 && (
