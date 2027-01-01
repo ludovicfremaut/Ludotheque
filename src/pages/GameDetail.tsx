@@ -208,7 +208,7 @@ export default function GameDetail() {
         <section>
           <div className="section-head">
             <h2>À côté, sur l’étagère</h2>
-            <span>{near.length > 2 ? 'Vos autres boîtes' : 'Votre autre boîte'} du même type : {FAMILY_LABEL[c.families[0]].toLowerCase()}.</span>
+            <span>Cette boîte et celles du même type : {FAMILY_LABEL[c.families[0]].toLowerCase()}.</span>
           </div>
           <Rack id={`voisines:${game.id}`} rows={1} items={near} width={uprightWidth} render={(x) => <Upright key={x.id} game={x} lentTo={loans.find((l) => l.gameId === x.id && !l.returnedAt)?.borrower} />} />
         </section>

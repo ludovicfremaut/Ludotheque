@@ -105,7 +105,7 @@ for (const [name, answer] of Object.entries(outages)) {
 await search('');
 type(document.querySelector('input[aria-label="Nom du jeu à pré-remplir"]'), 'Jeu inconnu');
 (await until('le bouton de création', () => { const b = button(/Créer la fiche|Pré-remplir/); return b && !b.disabled && b; })).click();
-const save = await until('la fiche pré-remplie', () => has(/Compléter « Jeu inconnu »/) && button(/Ajouter à ma ludothèque/));
+const save = await until('la fiche pré-remplie', () => has(/Compléter «\sJeu inconnu\s»/) && button(/Ajouter à ma ludothèque/));
 complete();
 await new Promise((r) => setTimeout(r, 200));
 save.click();

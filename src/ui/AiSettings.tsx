@@ -4,6 +4,7 @@ import { isAndroid, isNative } from '../services/native';
 import { listModels, PROVIDERS, type Provider } from '../services/ownAi';
 import { store, useStore } from '../services/store';
 import { ask, toast } from './components';
+import { Gobelin } from './Icon';
 
 /** Réglages de l'IA : celle du téléphone, celle de l'utilisateur, ou aucune. */
 export default function AiSettings() {
@@ -42,7 +43,10 @@ export default function AiSettings() {
 
   return (
     <section className="sheet">
-      <h2>L’IA de Gobelune</h2>
+      <div className="row between" style={{ flexWrap: 'nowrap', alignItems: 'end' }}>
+        <h2>L’IA de Gobelune</h2>
+        <Gobelin size={64} />
+      </div>
       <p>
         {engine === 'own' && (
           <>

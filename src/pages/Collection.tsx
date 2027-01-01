@@ -183,7 +183,20 @@ export default function Collection() {
       ) : view === 'liste' ? (
         <div className="pile">
           {slice.map((g) => (
-            <Spine key={g.id} game={g} />
+            <Spine
+              key={g.id}
+              game={g}
+              more={
+                <>
+                  <span className="kind">{FAMILY_LABEL[classify(g).families[0]] ?? ''}</span>
+                  {g.myRating ? (
+                    <span>
+                      <Icon n="note" size={15} fill /> {g.myRating.toLocaleString('fr-FR')}
+                    </span>
+                  ) : null}
+                </>
+              }
+            />
           ))}
           <div className="plank" />
         </div>

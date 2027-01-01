@@ -1610,7 +1610,13 @@ summary {
   flex: 0 1 clamp(70px, 11vw, 150px);
   min-width: 0;
   text-align: center;
-  overflow-wrap: anywhere;
+}
+.pawns > div > span:last-child {
+  display: block;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .stand {
   display: block;
@@ -1666,6 +1672,13 @@ summary {
   }
   .loan > .spine {
     grid-column: 1 / -1;
+    height: auto;
+    min-height: 52px;
+    padding-block: 8px;
+  }
+  .loan > .spine b {
+    white-space: normal;
+    line-height: 1.05;
   }
 }
 .returned {
@@ -1804,6 +1817,7 @@ summary {
     gap: 16px;
   }
   .table-talk .host {
+    bottom: calc(var(--nav-h) + var(--safe-b) + 12px);
     width: 62px;
     height: 74px;
   }
@@ -1881,5 +1895,28 @@ summary {
 @media (max-width: 359px) {
   .tab {
     font-size: 0.68rem;
+  }
+}
+
+.mini-rack.big {
+  height: 74px;
+  border-bottom-width: 10px;
+}
+.mini-rack.big i {
+  flex-basis: 20px;
+}
+.box-blank.next {
+  text-decoration: none;
+  font-size: 1.7rem;
+}
+.box-blank.next:hover {
+  background: var(--feuille);
+}
+.kind {
+  min-width: 7.2rem;
+}
+@media (max-width: 767px) {
+  .kind {
+    display: none !important;
   }
 }

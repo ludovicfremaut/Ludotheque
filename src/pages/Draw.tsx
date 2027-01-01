@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { atHome, candidates, draw, DRAW_MODES, durationLabel, minutesLabel, playersLabel, plural, reel, type Criteria, type DrawMode, type Family, type Game } from '../core';
+import { atHome, candidates, draw, DRAW_MODES, durationLabel, minutesLabel, ownImage, playersLabel, plural, reel, type Criteria, type DrawMode, type Family, type Game } from '../core';
 import { useSession } from '../services/session';
 import { store, useStore } from '../services/store';
 import { colourOf, Confetti, Cover, Empty, FamilyTags, PageHead, Pawns, Segment, Spine, Stepper, toast } from '../ui/components';
@@ -41,6 +41,7 @@ export default function Draw() {
   const asked = params.get('avec');
   const tab = asked === 'tournoi' || asked === 'premier' ? asked : 'tirage';
   const setTab = (t: string) => setParams(t === 'tirage' ? {} : { avec: t }, { replace: true });
+  useEffect(() => setBurst(0), [tab]); // le menu change aussi d'onglet, sans passer par les boutons
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -108,7 +109,7 @@ export default function Draw() {
         action={
           <Segment
             value={tab}
-            onChange={(t) => (setTab(t), setBurst(0))}
+            onChange={setTab}
             options={[
               { value: 'tirage', label: 'Le dé' },
               { value: 'tournoi', label: 'Tournoi' },
@@ -240,8 +241,12 @@ function Tournament({ pool, onWin, burst }: { pool: Game[]; onWin: () => void; b
   const [next, setNext] = useState<Game[]>([]);
   const [champion, setChampion] = useState<Game | null>(null);
 
-  const start = () => {
-    const picks = [...pool].sort(() => Math.random() - 0.5).slice(0, Math.min(8, pool.length));
+  // Tirés avant de commencer : les boîtes montrées sont celles qui jouent.
+  const shuffle = () => [...pool].sort(() => Math.random() - 0.5).slice(0, 8);
+  const [entrants, setEntrants] = useState(shuffle);
+  useEffect(() => setEntrants(shuffle()), [pool]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const start = (picks: Game[]) => {
     setChampion(null);
     setNext([]);
     setRound(picks);
@@ -277,7 +282,7 @@ function Tournament({ pool, onWin, burst }: { pool: Game[]; onWin: () => void; b
               <Link to={`/jeu/${champion.id}`} className="btn primary">
                 Voir sa fiche
               </Link>
-              <button className="btn" onClick={start}>
+              <button className="btn" onClick={() => start(shuffle())}>
                 Nouveau tournoi
               </button>
             </div>
@@ -285,14 +290,18 @@ function Tournament({ pool, onWin, burst }: { pool: Game[]; onWin: () => void; b
         </div>
       ) : a && b ? (
         <>
-          <h2>Lequel vous tente le plus ?</h2>
+          <h2 key={a.id + b.id} tabIndex={-1} ref={said}>
+            Lequel vous tente le plus ?
+          </h2>
           <div className="duel">
             {[a, b].map((g, i) => (
               <button key={g.id + i} className={`gcard ${colourOf(g)}`} onClick={() => choose(g)} aria-label={`Choisir ${g.name}`}>
                 <Cover game={g} />
-                <span className="side">
-                  <b className="side-name">{g.name}</b>
-                </span>
+                {ownImage(g.image) && (
+                  <span className="side">
+                    <b className="side-name">{g.name}</b>
+                  </span>
+                )}
               </button>
             ))}
           </div>
@@ -302,7 +311,7 @@ function Tournament({ pool, onWin, burst }: { pool: Game[]; onWin: () => void; b
           <div className="stack" style={{ gap: 16 }}>
             <h2>{pool.length < 2 ? 'Il faut au moins deux jeux en lice' : `${Math.min(8, pool.length)} jeux, un seul champion`}</h2>
             <p>{pool.length < 2 ? 'Élargissez les réglages de la soirée, dans « Le dé ».' : 'Ils sont tirés parmi ceux qui conviennent à la soirée réglée dans « Le dé ».'}</p>
-            <button className="btn primary big" onClick={start} disabled={pool.length < 2}>
+            <button className="btn primary big" onClick={() => start(entrants)} disabled={entrants.length < 2}>
               Lancer le tournoi
             </button>
           </div>
@@ -310,7 +319,7 @@ function Tournament({ pool, onWin, burst }: { pool: Game[]; onWin: () => void; b
             <div className="sides">
               {[0, 1].map((side) => (
                 <div key={side} className="pile">
-                  {pool.slice(0, 8).filter((_, i) => i % 2 === side).map((g) => (
+                  {entrants.filter((_, i) => i % 2 === side).map((g) => (
                     <Spine key={g.id} game={g} level={1} width={100} right="" still />
                   ))}
                   <div className="plank" />
@@ -347,7 +356,7 @@ function FirstPlayer({ friends }: { friends: string[] }) {
     <section className="scene" style={{ alignItems: 'start' }}>
       <label className="field" style={{ width: 'min(520px, 100%)' }}>
         Les joueurs, séparés par des virgules
-        <input className="input" value={names} onChange={(e) => setNames(e.target.value)} placeholder="Camille, Max, Léa" />
+        <input className="input" value={names} onChange={(e) => (setNames(e.target.value), setPick(''))} placeholder="Camille, Max, Léa" />
       </label>
       {list.length > 0 && <Pawns names={list.slice(0, 12)} pick={pick} />}
       <p className="first-name" aria-live="polite">

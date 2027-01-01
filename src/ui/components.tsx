@@ -70,14 +70,14 @@ const facts = (g: Game) => (
 );
 
 /** Une boîte couchée, vue par la tranche : l'élément de la pile. */
-export function Spine({ game, right, level, width, still = false }: { game: Game; right?: ReactNode; level?: number; width?: number; still?: boolean }) {
+export function Spine({ game, right, more, level, width, still = false }: { game: Game; right?: ReactNode; more?: ReactNode; level?: number; width?: number; still?: boolean }) {
   const h = hashOf(game.name);
   const style = (width !== undefined ? { '--w': `${width}%`, '--dx': '0%' } : { '--dx': `${(h >>> 3) % 6}%`, '--w': `${100 - ((h >>> 3) % 6) - ((h >>> 7) % 5)}%` }) as CSSProperties;
   const cls = `spine ${colourOf(game)} t${level ?? thickness(game)}`;
   const inside = (
     <>
       <b>{game.name}</b>
-      <span className="facts">{right ?? facts(game)}</span>
+      <span className="facts">{right ?? facts(game)}{more}</span>
     </>
   );
   return still ? (
@@ -113,8 +113,13 @@ export const uprightWidth = (g: Game) => [38, 46, 58, 74][thickness(g)];
 const PAWNS = COLOURS.filter((c) => c !== 'blanc');
 /** Un joueur : un pion de bois, toujours de la même couleur pour le même prénom. */
 export function Pawn({ name, size = 54 }: { name: string; size?: number }) {
+  // Dans l'ordre des joueurs connus : deux habitués n'ont pas la même couleur. Un inconnu la tient de son nom.
+  const me = useStore((s) => s.settings.playerName);
+  const friends = useStore((s) => s.settings.friends);
+  const rank = [...new Set([me, ...friends].filter(Boolean))].indexOf(name);
+  const colour = PAWNS[(rank < 0 ? hashOf(name) >>> 5 : rank) % PAWNS.length];
   return (
-    <svg className={`pawn boite b-${PAWNS[(hashOf(name) >>> 5) % PAWNS.length]}`} width={size * 0.74} height={size} viewBox="0 0 40 54" aria-hidden>
+    <svg className={`pawn boite b-${colour}`} width={size * 0.74} height={size} viewBox="0 0 40 54" aria-hidden>
       <path d="M20 2a11 11 0 0 1 7 19.500c3 2 4 3 4 5H27c0 8 4 13 7 17H6c3-4 7-9 7-17H9c0-2 1-3 4-5A11 11 0 0 1 20 2z" />
       <path className="foot" d="M5 43h30a3 3 0 0 1 3 3v8H2v-8a3 3 0 0 1 3-3z" />
     </svg>
@@ -129,21 +134,10 @@ export function Pawns({ names, pick }: { names: string[]; pick?: string }) {
           <span className="stand">
             <Pawn name={n} size={78} />
           </span>
-          {n}
+          <span title={n}>{n}</span>
         </div>
       ))}
     </div>
-  );
-}
-
-export function Track({ value, max, cells = 10 }: { value: number; max: number; cells?: number }) {
-  const on = value > 0 ? Math.max(1, Math.round((value / max) * cells)) : 0;
-  return (
-    <span className="track" aria-hidden>
-      {Array.from({ length: cells }, (_, i) => (
-        <i key={i} className={i < on ? 'on' : ''} />
-      ))}
-    </span>
   );
 }
 

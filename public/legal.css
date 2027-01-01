@@ -12,7 +12,15 @@ header p { margin: 10px 0 0; max-width: 62ch; font-size: 1.12rem; line-height: 1
 main { padding: 28px var(--pad) 64px; max-width: 1180px; }
 section { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 0 48px; padding: 22px 0; border-bottom: 8px solid #d9a766; }
 section > * { grid-column: 2; margin: 0; }
-section > h2 { grid-column: 1; grid-row: 1 / span 9; font-size: 1.6rem; }
+/* Chaque titre est une boîte couchée, comme dans l'app. */
+section > h2 { grid-column: 1; grid-row: 1 / span 9; align-self: start; padding: 16px; font-size: 1.5rem; border-radius: 4px; background: #c12d1a; border-bottom: 7px solid #931f10; color: #fff; }
+section:nth-of-type(7n + 2) > h2 { background: #1d5a9e; border-color: #143f71; }
+section:nth-of-type(7n + 3) > h2 { background: #1f6b45; border-color: #134a2e; }
+section:nth-of-type(7n + 4) > h2 { background: #ec7f2c; border-color: #d4671a; color: #1b1a17; }
+section:nth-of-type(7n + 5) > h2 { background: #7c1f33; border-color: #551221; }
+section:nth-of-type(7n + 6) > h2 { background: #0e6b73; border-color: #08484e; }
+section:nth-of-type(7n) > h2 { background: #33312b; border-color: #1b1a17; }
+.gobelin { float: right; margin: 0 0 -26px 20px; }
 section > p + p, section > h2 + ul, section > p + ul { margin-top: 12px; }
 @media (max-width: 1099px) { section > h2 + * { margin-top: 8px; } }
 ul { padding-left: 1.2em; }

@@ -151,7 +151,9 @@ async function screens() {
         await page.getByText('Aucune boîte ne convient').waitFor();
         await look('tirage-sans-jeu');
         await page.goto(`${site.url}#/ajouter`);
-        await page.getByLabel('Nom du jeu *').fill('Anticonstitutionnellement Vôtre');
+        await page.getByLabel('Nom du jeu à pré-remplir').fill('Anticonstitutionnellement Vôtre');
+        await page.getByRole('button', { name: 'Créer la fiche' }).click();
+        await look('fiche-a-remplir');
         for (const label of ['Joueurs min', 'Joueurs max', 'Durée min']) await page.getByLabel(label).fill('3');
         await page.getByRole('button', { name: 'Ajouter à ma ludothèque' }).click();
         await page.getByRole('heading', { name: 'Anticonstitutionnellement Vôtre', exact: true }).waitFor();
@@ -167,7 +169,7 @@ async function screens() {
     ),
   );
   site.close();
-  console.log(`✓ ${SCREENS.length + 7} écrans × téléphone, petit téléphone et ordinateur, en clair et en sombre : ni débordement, ni ancien nom, ni serveur non prévu`);
+  console.log(`✓ ${SCREENS.length + 8} écrans × téléphone, petit téléphone et ordinateur, en clair et en sombre : ni débordement, ni ancien nom, ni serveur non prévu`);
 }
 
 async function update() {

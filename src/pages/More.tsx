@@ -34,6 +34,11 @@ export function Wishlist() {
             {slice.map((g) => (
               <GameCard key={g.id} game={g} />
             ))}
+            {page === pages - 1 && (
+              <Link to="/compagnon" className="box-blank next">
+                Et la prochaine ?
+              </Link>
+            )}
           </div>
           <Pager page={page} pages={pages} onChange={(p) => (setPage(p), window.scrollTo({ top: 0 }))} />
         </>
@@ -56,7 +61,11 @@ export function Loans() {
   const active = loans.filter((l) => !l.returnedAt);
   const past = loans.filter((l) => l.returnedAt);
   const history = usePaged('prets', past, 10);
-  const shelf = games.filter((x) => x.status === 'owned').sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  // Autour de chaque place vide, ses voisines : on la trouve sans feuilleter toute l'étagère.
+  const around = useIsMobile() ? 2 : 6;
+  const sorted = games.filter((x) => x.status === 'owned').sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+  const gaps = sorted.flatMap((x, i) => (active.some((l) => l.gameId === x.id) ? [i] : []));
+  const shelf = sorted.filter((_, i) => gaps.some((k) => Math.abs(k - i) <= around));
   const g = (id: string) => games.find((x) => x.id === id);
   return (
     <>
@@ -250,6 +259,7 @@ export function Settings() {
   const state = useStore((s) => s);
   const [name, setName] = useState(settings.playerName);
   const file = useRef<HTMLInputElement>(null);
+  const owned = state.games.filter((g) => g.status === 'owned');
   const around = [...new Set([settings.playerName, ...settings.friends].filter(Boolean))].slice(0, 8);
 
   const save = (name: string, content: string, type: string) => download(name, content, type).catch(() => toast('Export impossible, réessayez'));
@@ -274,7 +284,14 @@ export function Settings() {
       <AiSettings />
       <section className="sheet">
         <h2>Copie de sécurité</h2>
-        {state.games.length > 0 && <p className="numbers">{plural(state.games.length, 'boîte')} et {plural(state.plays.length, 'partie')} à garder</p>}
+        {state.games.length > 0 && <p className="numbers">{plural(owned.length, 'jeu', 'jeux')}, {plural(state.games.length - owned.length, 'autre fiche', 'autres fiches')} et {plural(state.plays.length, 'partie')} à garder</p>}
+        {owned.length > 0 && (
+          <span className="mini-rack big" aria-hidden>
+            {owned.slice(0, 60).map((x) => (
+              <i key={x.id} className={colourOf(x)} style={{ height: 40 + (hashOf(x.name) % 4) * 6 }} />
+            ))}
+          </span>
+        )}
         <p className="note">{isNative ? 'Vos données sont sur cet appareil et suivent sa sauvegarde automatique (iCloud ou Google) si elle est activée. Exportez-les de temps en temps.' : 'Vos données sont stockées uniquement sur cet appareil. Exportez-les régulièrement.'}</p>
         <div className="row">
           <button className="btn soft" onClick={() => save(`ludotheque-${localDay()}.csv`, exportCsv(state.games), 'text/csv;charset=utf-8')}>

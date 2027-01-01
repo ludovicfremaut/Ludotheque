@@ -7,10 +7,10 @@ import { loadCatalog, useCatalog } from '../services/catalog';
 import { fileToCover } from '../services/image';
 const scanner = () => import('../services/scanner');
 import { store, useStore } from '../services/store';
-import { ask, Cover, PageHead, Segment, toast } from '../ui/components';
-import { Icon } from '../ui/Icon';
+import { ask, Cover, PageHead, Segment, toast, Upright, uprightWidth } from '../ui/components';
+import { Gobelin, Icon } from '../ui/Icon';
 import GameForm, { emptyGame } from '../ui/GameForm';
-import { Shelf } from '../ui/paging';
+import { Rack, Shelf } from '../ui/paging';
 
 type Mode = 'saisie' | 'scan' | 'photo' | 'csv';
 
@@ -166,11 +166,12 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
   const [busy, setBusy] = useState(false);
   const form = useRef<HTMLElement>(null);
   const catalog = useCatalog();
+  const shelf = useStore((s) => s.games).filter((g) => g.status === 'owned').slice(0, 16);
   // Code et photo déjà obtenus : ils suivent le jeu choisi ensuite.
   const kept = { ...(draft?.ean && { ean: draft.ean }), ...(draft?.image && { image: draft.image }) };
   useEffect(() => {
     if (notice?.suggestions?.length) window.scrollTo(0, 0); // la question est en haut, la fiche en dessous
-    else if (draft?.name) form.current?.scrollIntoView({ block: 'start' });
+    else if (draft) form.current?.scrollIntoView({ block: 'start' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -237,11 +238,36 @@ function ManualAdd({ draft, notice, onPick, onSave, onPrefill }: { draft: Game |
         </form>
         <p className="faint">{smart ? 'Gobelune remplit joueurs, durée, âge, complexité et catégories : vérifiez avant d’enregistrer.' : 'Le nom est repris dans la fiche, à compléter à la main.'}</p>
       </section>
+      {draft ? (
       <section className="sheet" ref={form} style={{ scrollMarginTop: 'calc(16px + var(--safe-t))' }}>
-        <h2>{draft?.name ? `Compléter « ${draft.name} »` : 'Remplir la fiche à la main'}</h2>
+        <h2>{draft?.name ? `Compléter «\u00a0${draft.name}\u00a0»` : 'Remplir la fiche à la main'}</h2>
         {!!notice?.check?.length && <p className="notice">À lire sur la boîte : {notice.check.join(', ')}.</p>}
-        <GameForm initial={draft ?? emptyGame()} onSubmit={onSave} submitLabel="Ajouter à ma ludothèque" />
+        <GameForm initial={draft} onSubmit={onSave} submitLabel="Ajouter à ma ludothèque" />
       </section>
+      ) : (
+        <section className="stack">
+          <h2>{shelf.length ? 'Une place l’attend' : 'Votre première boîte ira ici'}</h2>
+          <Rack
+            id="place-libre"
+            rows={1}
+            items={[null, ...shelf]}
+            width={(g) => (g ? uprightWidth(g) : 74)}
+            render={(g) =>
+              g ? (
+                <Upright key={g.id} game={g} />
+              ) : (
+                <div key="libre" className="upright gone t3" style={{ height: 232 }}>
+                  <b>le prochain</b>
+                </div>
+              )
+            }
+            end={<Gobelin size={70} />}
+          />
+          <button className="btn soft" onClick={() => onPrefill({})}>
+            <Icon n="modifier" size={18} /> Remplir la fiche à la main
+          </button>
+        </section>
+      )}
     </div>
   );
 }

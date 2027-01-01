@@ -112,20 +112,20 @@ export default function GameForm({ initial, onSubmit, submitLabel = 'Enregistrer
           <input className="input" type="number" min={2} value={g.age ?? ''} onChange={(e) => set('age', n(e.target.value))} />
         </label>
         <label className="field">
-          Durée min (min) *
-          <input className="input" type="number" min={1} required value={g.minDuration || ''} onChange={(e) => set('minDuration', Number(e.target.value))} />
+          Durée min *
+          <input className="input" placeholder="minutes" type="number" min={1} required value={g.minDuration || ''} onChange={(e) => set('minDuration', Number(e.target.value))} />
         </label>
         <label className="field">
-          Durée max (min)
-          <input className="input" type="number" min={1} value={g.maxDuration || ''} onChange={(e) => set('maxDuration', Number(e.target.value))} />
+          Durée max
+          <input className="input" placeholder="minutes" type="number" min={1} value={g.maxDuration || ''} onChange={(e) => set('maxDuration', Number(e.target.value))} />
         </label>
         <label className="field">
-          Complexité sur 5
-          <input className="input" type="number" step="0.1" min={1} max={5} value={g.complexity ?? ''} onChange={(e) => set('complexity', n(e.target.value))} />
+          Complexité
+          <input className="input" placeholder="1 à 5" type="number" step="0.1" min={1} max={5} value={g.complexity ?? ''} onChange={(e) => set('complexity', n(e.target.value))} />
         </label>
         <label className="field">
-          Ma note sur 10
-          <input className="input" type="number" step="0.5" min={0} max={10} value={g.myRating ?? ''} onChange={(e) => set('myRating', n(e.target.value))} />
+          Ma note
+          <input className="input" placeholder="sur 10" type="number" step="0.5" min={0} max={10} value={g.myRating ?? ''} onChange={(e) => set('myRating', n(e.target.value))} />
         </label>
       </div>
       <div className="form-grid wide">
